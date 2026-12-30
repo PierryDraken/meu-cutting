@@ -13,6 +13,13 @@ Descompacte e abra `index.html` no navegador.
 
 Só o código fica público; seus registros ficam no seu navegador.
 
+## Instalar no Android (PWA)
+1. Abra o endereço publicado no **Chrome** e espere a tela carregar por completo.
+2. Menu **⋮ → Adicionar à tela inicial → Instalar** (ou **Instalar app**, conforme a versão).
+3. Abra pelo ícone **Cutting**. Depois da primeira abertura com internet, funciona offline.
+
+Atualizações: publique os arquivos novos e abra o app com internet. Ao criar, renomear ou remover arquivos, atualize a lista `FILES` e aumente `VERSION` em `sw.js`.
+
 ## Seus dados
 - Ficam no LocalStorage **deste navegador e deste endereço**. O arquivo aberto no computador, o site publicado e o celular têm dados separados.
 - Para levar de um lugar a outro: **Dados → Exportar backup** e depois **Restaurar** no destino.
@@ -54,7 +61,10 @@ js/seed.js        dados demonstrativos
 js/storage.js     LocalStorage, validação, backup
 js/ui.js          formulários e componentes
 js/views/*.js     uma tela por arquivo
-js/app.js         navegação e eventos
+js/app.js         navegação, eventos e registro do service worker
+manifest.json     dados de instalação (PWA)
+sw.js             cache para uso offline
+icons/            ícones do app
 tests/            testes automáticos
 ```
 
@@ -62,4 +72,4 @@ tests/            testes automáticos
 Cada usuário já tem sua própria chave (`meucutting:user:<id>`) e há um índice em `meucutting:meta`. Ainda não há tela de troca de usuário nem autenticação; para sincronizar entre aparelhos, será preciso um servidor, substituindo `js/storage.js`.
 
 ## Limitações desta entrega
-Sem sincronização entre aparelhos, sem instalação como app (PWA) e sem uso offline garantido no site publicado.
+Sem sincronização entre aparelhos e sem lembretes/notificações. A instalação e o modo offline exigem o site publicado (https); abrindo o arquivo direto, o app funciona sem eles.
