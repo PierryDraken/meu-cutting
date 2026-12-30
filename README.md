@@ -27,6 +27,17 @@ Atualizações: publique os arquivos novos e abra o app com internet. Ao criar, 
 - Não há um plano fixo por dia da semana. Dias sem registro usam o plano atual.
 - O peso da calculadora é separado do histórico de peso em Evolução.
 
+## Meu Perfil e adesão semanal
+Na aba **Perfil**: nome, objetivo e limite semanal de refeições livres (qualquer número inteiro).
+
+**Adesão = % de refeições cumpridas − 5 por dia fora da meta − 10 por refeição livre acima do limite** (0 a 100).
+- Cumpridas ÷ (cumpridas + não cumpridas). Hoje, só entram as já marcadas.
+- Cada refeição livre dentro do limite cobre uma não marcada do mesmo dia e não conta contra a meta. A que passa do limite perde 10 pontos e suas calorias contam na meta do dia.
+- Meta com margem de 5%: perder peso penaliza acima; ganhar massa, abaixo; manter, ambos. Só vale depois que você salvar suas metas (Evolução).
+- Mudanças no limite e no objetivo valem para a semana atual em diante. Mudanças na dieta e na meta valem de hoje em diante.
+- O acompanhamento começa na criação do perfil; semanas anteriores a isso não têm nota.
+- Corrigir um registro antigo atualiza a nota daquela semana.
+
 ## Refeições livres
 No **Resumo**, abaixo das refeições do dia: **+ Adicionar refeição livre** (nome, dia e kcal estimadas).
 - A lista mostra a semana (segunda a domingo) da data selecionada. Para ver semanas anteriores, volte a data.

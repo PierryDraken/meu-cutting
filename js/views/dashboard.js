@@ -40,6 +40,17 @@
     </div>`;
   }
 
+  /** Atalho para o perfil, com a nota da semana da data selecionada. */
+  function adherenceCard(date) {
+    const data = MC.store.data;
+    if (!data.profile) return '';
+    const start = U.weekStart(date);
+    if (!MC.adherence.weeks(data).includes(start)) return '';
+    const w = MC.adherence.evaluateWeek(data, start, U.iso());
+    return `<section class="card"><header><h2>Adesão da semana</h2><a href="#perfil" class="small">Ver perfil</a></header>
+      <div class="num"><strong>${w.score === null ? '—' : w.score + '%'}</strong> · ${w.done} cumpridas · ${w.missed} não cumpridas · livres ${w.free} de ${w.limit}</div>${ui.progress(w.score || 0, 100)}</section>`;
+  }
+
   /** Lista da semana da data selecionada. Semanas anteriores ficam guardadas nas suas datas. */
   function freeSection(date) {
     const w = MC.store.freeWeek(date), current = w.start === U.weekStart(U.iso());
@@ -48,7 +59,7 @@
       <ul class="list">${w.list.map((x) => `<li><div><div>${U.esc(x.name)}</div><div class="small muted num">${U.fmtDate(x.date, { weekday: 'long', day: '2-digit', month: '2-digit' })} · ${U.fmt(x.kcal)} kcal (estimado)</div></div>
         <div class="row"><button class="sm" data-action="free-edit" data-id="${U.esc(x.id)}">Editar</button><button class="sm danger" data-action="free-del" data-id="${U.esc(x.id)}" aria-label="Excluir ${U.esc(x.name)}">✕</button></div></li>`).join('')
         || '<li class="empty">Nenhuma refeição livre nesta semana.</li>'}</ul>
-      <p class="num" style="margin-bottom:0"><strong>Total da semana:</strong> ${U.fmt(w.total)} kcal</p></section>`;
+      <p class="num" style="margin-bottom:0"><strong>Total da semana:</strong> ${U.fmt(w.total)} kcal${MC.store.data.profile ? ` · ${w.list.length} de ${MC.store.data.adherence?.weeks[w.start]?.limit ?? MC.store.data.profile.freeLimit} permitidas` : ''}</p></section>`;
   }
 
   function freeForm(item) {
@@ -101,6 +112,7 @@
           ${ui.progress(eaten.kcal, g.kcal)}
           <div class="small muted" style="margin-top:6px">${left >= 0 ? `Restam ${U.fmt(left)} kcal` : `${U.fmt(-left)} kcal acima da meta`} · Planejado no dia: ${U.fmt(plan.kcal)} kcal · ${eaten.count} refeição(ões) marcada(s)</div>
           ${balance(date)}</section>
+        ${adherenceCard(date)}
         <div class="grid three">${macro('Proteínas', 'p')}${macro('Carboidratos', 'c')}${macro('Gorduras', 'f')}</div>
         <section class="card"><header><h2>Refeições</h2><a href="#dieta" class="small">Editar dieta</a></header>
           <ul class="list">${planRows.concat(orphans).join('') || '<li class="empty">Nenhuma refeição cadastrada. Comece em Dieta.</li>'}</ul></section>

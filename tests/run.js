@@ -1,5 +1,5 @@
 // Uso: node tests/run.js
-['util', 'nutrition', 'seed', 'storage'].forEach((f) => require(`../js/${f}.js`));
+['util', 'nutrition', 'adherence', 'seed', 'storage'].forEach((f) => require(`../js/${f}.js`));
 require('./tests.js');
 const results = globalThis.MC_TEST_RESULTS;
 results.forEach(([ok, name]) => console.log(`${ok ? 'OK   ' : 'FALHA'} ${name}`));

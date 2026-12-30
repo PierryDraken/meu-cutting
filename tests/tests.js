@@ -156,5 +156,69 @@
     eq(b.freeWeek(today).total, 0);
   });
 
+  /* Adesão: perfil desde segunda 02/03/2026, 4 refeições por dia, meta 2000 kcal. */
+  const A = MC.adherence;
+  const withProfile = (freeLimit = 2, goal = 'lose') => {
+    const s = fresh();
+    s.replace(MC.seed.demo('2026-01-01'));
+    s.update((d) => { d.days = {}; d.goals = { ...d.goals, kcal: 2000, demo: false }; d.profile = { name: 'T', goal, freeLimit, since: '2026-03-02' }; });
+    s.syncAdherence('2026-03-02');
+    return s;
+  };
+  const eat = (s, date, n = 4) => s.data.meals.slice(0, n).forEach((m) => s.setConsumed(date, m.id, true));
+  const free = (s, ...dates) => s.update((d) => { d.freeMeals = dates.map((date, i) => ({ id: 'f' + i, name: 'Livre', date, kcal: 900 })); });
+  const week = (s, today = '2026-03-09') => A.evaluateWeek(s.data, '2026-03-02', today);
+  const fullWeek = (s) => { for (let i = 0; i < 7; i++) eat(s, MC.util.addDays('2026-03-02', i)); };
+
+  test('adesão: semana completa = 100% e semana vazia = 0%', () => {
+    const s = withProfile(); eq(week(s).score, 0); eq(week(s).missed, 28);
+    fullWeek(s); eq(week(s).score, 100); eq(week(s).done, 28);
+  });
+  test('adesão: refeição não cumprida reduz a nota', () => {
+    const s = withProfile(); fullWeek(s);
+    s.data.meals.forEach((m) => s.setConsumed('2026-03-04', m.id, false));
+    eq(week(s).score, 86); // 24 de 28
+  });
+  test('adesão: livre dentro do limite cobre refeição e não penaliza calorias', () => {
+    const s = withProfile(1); fullWeek(s);
+    s.setConsumed('2026-03-04', s.data.meals[3].id, false);
+    free(s, '2026-03-04');
+    const w = week(s); eq(w.covered, 1); eq(w.offDays, 0); eq(w.score, 100);
+  });
+  test('adesão: livre acima do limite tira 10 pontos cada', () => {
+    const s = withProfile(1); fullWeek(s);
+    free(s, '2026-03-02', '2026-03-03', '2026-03-04');
+    const w = week(s); eq(w.extra, 2); eq(w.penaltyFree, 20); eq(w.offDays, 2, 'dias fora'); // as excedentes contam na meta
+    eq(w.score, 70);
+    s.update((d) => { d.adherence.weeks['2026-03-02'].limit = 3; });
+    eq(week(s).score, 100);
+  });
+  test('adesão: meta calórica depende do objetivo', () => {
+    const lose = withProfile(2, 'lose'); lose.update((d) => { d.adherence.days['2026-03-02'].kcalGoal = 1000; }); fullWeek(lose);
+    eq(week(lose).offDays, 1); eq(week(lose).score, 95);
+    const gain = withProfile(2, 'gain'); fullWeek(gain);
+    eq(week(gain).offDays, 7); eq(week(gain).score, 65); // ~1500 kcal/dia, abaixo de 2000
+  });
+  test('adesão: hoje pendente e dias futuros não penalizam', () => {
+    const s = withProfile(); eat(s, '2026-03-02'); eat(s, '2026-03-03', 1);
+    const w = week(s, '2026-03-03'); eq(w.score, 100); eq(w.pending, 3); eq(w.missed, 0);
+  });
+  test('adesão: semana nova preserva a anterior, mesmo mudando limite e dieta', () => {
+    const s = withProfile(2); fullWeek(s);
+    s.syncAdherence('2026-03-08'); s.syncAdherence('2026-03-09');
+    s.update((d) => { d.profile.freeLimit = 7; d.profile.goal = 'gain'; d.meals.push({ id: 'novo', name: 'Ceia', time: '22:00', options: [{ id: 'o', name: 'o', items: [] }], defaultOptionId: 'o' }); });
+    s.syncAdherence('2026-03-10');
+    const old = week(s, '2026-03-10'); eq(old.score, 100); eq(old.limit, 2); eq(old.done + old.missed, 28); ok(old.goal === 'lose');
+    const now = A.evaluateWeek(s.data, '2026-03-09', '2026-03-10'); eq(now.limit, 7); eq(now.done, 0);
+    ok(A.weeks(s.data).join() === '2026-03-09,2026-03-02');
+  });
+  test('perfil e histórico entram no backup; backup antigo continua válido', () => {
+    const a = withProfile(), b = fresh(), old = fresh().exportJSON();
+    b.restore(a.exportJSON());
+    ok(JSON.stringify(a.data) === JSON.stringify(b.data));
+    b.restore(old);
+    ok(b.data.profile === undefined && b.data.adherence === undefined);
+  });
+
   root.MC_TEST_RESULTS = results;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -9,6 +9,7 @@
     trocas: ['swap', 'M4 8h14l-4-4M20 16H6l4 4'],
     treino: ['tracking', 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12'],
     evolucao: ['progress', 'M4 4v16h16M7 15l4-5 3 3 5-7'],
+    perfil: ['profile', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6'],
     dados: ['data', 'M12 3v12M7 10l5 5 5-5M5 21h14'],
   };
   MC.state = { date: U.iso() };
@@ -19,6 +20,7 @@
     const changed = view !== MC.views[ROUTES[route][0]];
     view = MC.views[ROUTES[route][0]];
     const y = window.scrollY;
+    try { MC.store.syncAdherence(); } catch (e) { console.warn('Adesão não salva:', e); }
     document.getElementById('nav').innerHTML = `<div class="brand">Meu <span>Cutting</span></div>${Object.entries(ROUTES)
       .map(([r, [name, d]]) => `<a href="#${r}" ${r === route ? 'aria-current="page"' : ''}>${icon(d)}<span>${MC.views[name].title}</span></a>`).join('')}`;
     document.getElementById('banner').innerHTML = MC.store.hasDemo()
@@ -26,6 +28,7 @@
       : MC.store.data.goals.demo ? '<div class="notice">As metas atuais são <strong>ilustrativas</strong>. <a href="#evolucao">Defina as suas</a></div>' : '';
     const el = document.getElementById('view');
     el.innerHTML = view.render();
+    view.afterRender?.(el);
     document.title = `${view.title} · Meu Cutting`;
     window.scrollTo(0, changed ? 0 : y);
   }

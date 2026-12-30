@@ -38,6 +38,21 @@
       opts.forEach((o) => { str(o.id, 'opção'); str(o.name, 'nome da opção'); items(o.items, 'item'); });
       str(m.defaultOptionId, 'opção padrão');
     });
+    // Opcionais: perfil e histórico de adesão.
+    const isDate = (v, w) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : fail(`${w}: data inválida`));
+    const config = (x, w) => { num(x.limit, `${w}: limite`); if (!['lose', 'gain', 'maintain'].includes(x.goal)) fail(`${w}: objetivo inválido`); };
+    if (data.profile !== undefined) {
+      const p = obj(data.profile, 'perfil');
+      str(p.name, 'nome do perfil'); isDate(p.since, 'perfil'); config({ limit: p.freeLimit, goal: p.goal }, 'perfil');
+    }
+    if (data.adherence !== undefined) {
+      const a = obj(data.adherence, 'adesão');
+      Object.entries(obj(a.days, 'adesão')).forEach(([date, d]) => {
+        isDate(date, 'adesão'); obj(d, date); optNum(d.kcalGoal, `meta de ${date}`);
+        arr(d.meals, date).forEach((m) => { obj(m, date); str(m.id, date); str(m.name, date); str(m.time, date); });
+      });
+      Object.entries(obj(a.weeks, 'adesão')).forEach(([date, x]) => { isDate(date, 'adesão'); config(obj(x, date), date); });
+    }
     // Opcional: backups antigos não têm refeições livres.
     if (data.freeMeals !== undefined) {
       arr(data.freeMeals, 'refeições livres').forEach((x) => {
@@ -129,6 +144,13 @@
         this.replace(b.data);
         if (b.user && typeof b.user.name === 'string') this.setUserName(b.user.name.slice(0, 60));
       },
+      /** Guarda o que vale hoje para a adesão. Só grava se algo mudou. */
+      syncAdherence(today = U.iso()) {
+        if (!data.profile) return;
+        const next = U.clone(data);
+        MC.adherence.snapshot(next, today);
+        if (JSON.stringify(next) !== JSON.stringify(data)) this.update((d) => { d.adherence = next.adherence; });
+      },
       replace(next) { write(userKey(meta.activeUserId), next); data = next; },
 
       /* ----- Consultas do dia ----- */
@@ -211,6 +233,8 @@
       removeDemo() {
         this.update((d) => {
           d.meals = d.meals.filter((m) => !m.demo);
+          // Refeições demo removidas deixam de ser cobradas na adesão.
+          Object.values(d.adherence?.days || {}).forEach((day) => { day.meals = day.meals.filter((x) => d.meals.some((m) => m.id === x.id)); });
           const used = new Set(d.meals.flatMap((m) => m.options.flatMap((o) => o.items.map((i) => i.foodId))));
           Object.values(d.days).forEach((day) => Object.entries(day.meals).forEach(([id, e]) => {
             if (d.meals.some((m) => m.id === id)) (e.items || []).forEach((i) => used.add(i.foodId));
