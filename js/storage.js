@@ -38,6 +38,13 @@
       opts.forEach((o) => { str(o.id, 'opção'); str(o.name, 'nome da opção'); items(o.items, 'item'); });
       str(m.defaultOptionId, 'opção padrão');
     });
+    // Opcional: backups antigos não têm refeições livres.
+    if (data.freeMeals !== undefined) {
+      arr(data.freeMeals, 'refeições livres').forEach((x) => {
+        obj(x, 'refeição livre'); str(x.id, 'refeição livre'); str(x.name, 'nome da refeição livre'); num(x.kcal, 'calorias da refeição livre');
+        if (typeof x.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) fail('refeição livre: data inválida');
+      });
+    }
     // Opcional: backups anteriores à calculadora não têm este campo.
     if (data.energy !== undefined) {
       const e = obj(data.energy, 'gasto energético');
@@ -162,6 +169,12 @@
         const start = U.weekStart(date);
         const days = Array.from({ length: 7 }, (_, i) => { const d = U.addDays(start, i); return { date: d, ...this.planned(d) }; });
         return { days, total: N.sum(days) };
+      },
+      /** Refeições livres da semana (seg–dom) que contém a data. */
+      freeWeek(date) {
+        const start = U.weekStart(date), end = U.addDays(start, 6);
+        const list = (data.freeMeals || []).filter((x) => x.date >= start && x.date <= end).sort((a, b) => a.date.localeCompare(b.date));
+        return { start, end, list, total: list.reduce((s, x) => s + x.kcal, 0) };
       },
       planned(date) { return N.sum(data.meals.map((m) => this.mealOn(date, m).total)); },
       water: (day) => day.water.reduce((s, w) => s + w.ml, 0),

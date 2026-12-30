@@ -133,5 +133,28 @@
     ok(b.data.energy === undefined);
   });
 
+  test('refeições livres: semana de segunda a domingo, sem somar a anterior', () => {
+    const s = fresh();
+    ok(s.freeWeek(today).total === 0);
+    s.update((d) => { d.freeMeals = [
+      { id: 'a', name: 'Pizza', date: '2026-03-02', kcal: 850 },  // segunda
+      { id: 'b', name: 'Bolo', date: '2026-03-08', kcal: 400 },   // domingo
+      { id: 'c', name: 'Churrasco', date: '2026-03-09', kcal: 1000 }, // segunda seguinte
+    ]; });
+    eq(s.freeWeek('2026-03-05').total, 1250);
+    eq(s.freeWeek('2026-03-09').total, 1000);
+    eq(s.freeWeek('2026-03-16').total, 0);
+    eq(s.data.freeMeals.length, 3);
+  });
+  test('refeições livres entram no backup; backup antigo continua válido', () => {
+    const a = fresh(), b = fresh();
+    const old = a.exportJSON();
+    a.update((d) => { d.freeMeals = [{ id: 'a', name: 'Pizza', date: today, kcal: 850 }]; });
+    b.restore(a.exportJSON());
+    eq(b.freeWeek(today).total, 850);
+    b.restore(old);
+    eq(b.freeWeek(today).total, 0);
+  });
+
   root.MC_TEST_RESULTS = results;
 })(typeof window !== 'undefined' ? window : globalThis);

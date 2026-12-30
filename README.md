@@ -27,6 +27,13 @@ Atualizações: publique os arquivos novos e abra o app com internet. Ao criar, 
 - Não há um plano fixo por dia da semana. Dias sem registro usam o plano atual.
 - O peso da calculadora é separado do histórico de peso em Evolução.
 
+## Refeições livres
+No **Resumo**, abaixo das refeições do dia: **+ Adicionar refeição livre** (nome, dia e kcal estimadas).
+- A lista mostra a semana (segunda a domingo) da data selecionada. Para ver semanas anteriores, volte a data.
+- Na visão **Semanal**: dieta planejada + refeições livres = consumo considerado, comparado com o gasto semanal (déficit ou superávit).
+- Nada é descontado automaticamente: se a refeição livre substituiu uma planejada, as duas entram no total semanal.
+- Não entram em macros, no consumo diário nem nas médias da Evolução.
+
 ## Meus alimentos
 Em **Dieta → Meus alimentos**:
 - **+ Adicionar alimento:** nome, kcal, proteínas, carboidratos e gorduras por 100 g.

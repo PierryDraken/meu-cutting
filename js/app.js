@@ -66,6 +66,16 @@
       if (e.key && !e.key.startsWith('meucutting:')) return;
       try { MC.store.load(); document.getElementById('modal').close(); render(); ui.toast('Dados atualizados em outra aba'); } catch (err) { ui.toast(err.message); }
     });
+    // App reaberto em outro dia (PWA em segundo plano): quem estava em "hoje" avança junto,
+    // e a nova semana começa com a lista de refeições livres vazia.
+    let today = U.iso();
+    document.addEventListener('visibilitychange', () => {
+      const now = U.iso();
+      if (document.visibilityState !== 'visible' || now === today) return;
+      if (MC.state.date === today) MC.state.date = now;
+      today = now;
+      if (!document.getElementById('modal').open) render();
+    });
     render();
   }
   start();

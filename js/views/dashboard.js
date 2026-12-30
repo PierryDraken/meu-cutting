@@ -12,17 +12,65 @@
     const plan = week ? w.total : s.planned(date);
     const e = MC.nutrition.energy(s.data.energy);
     const spent = e ? (week ? e.weekly : e.daily) : null;
+    const tabs = `<div class="row" role="group" aria-label="Período">${[['day', 'Diário'], ['week', 'Semanal']].map(([k, l]) => `<button class="sm" aria-pressed="${period === k}" data-action="period" data-period="${k}">${l}</button>`).join('')}
+        ${week ? `<span class="small muted">Semana de ${U.fmtDate(w.days[0].date)} a ${U.fmtDate(w.days[6].date)}</span>` : ''}</div>`;
+    const warn = `${e ? '' : '<div class="info">Para ver o gasto, preencha <strong>Gasto energético</strong> na <a href="#treino">aba Treino</a>.</div>'}
+      ${plan.invalid ? '<div class="error">Há item inválido na dieta: o total planejado está incompleto.</div>' : ''}`;
+    const approx = plan.estimated ? '≈ ' : '';
+
+    if (week) {
+      // Soma dos valores já arredondados, para a conta na tela fechar exatamente.
+      const diet = Math.round(plan.kcal), free = Math.round(s.freeWeek(date).total), total = diet + free;
+      const gap = e ? total - Math.round(spent) : null;
+      const line = (label, value) => `<li><div class="muted">${label}</div><strong class="num">${value}</strong></li>`;
+      return `<div class="balance">${tabs}
+        <ul class="list small">${line('Calorias planejadas da dieta', `${approx}${U.fmt(diet)} kcal`)}
+          ${line('Calorias adicionais das refeições livres', `+ ${U.fmt(free)} kcal`)}
+          ${line('Consumo semanal total considerado', `≈ ${U.fmt(total)} kcal`)}
+          ${line('Gasto energético semanal estimado', e ? `≈ ${U.fmt(spent)} kcal` : '—')}
+          ${e ? line(gap < 0 ? 'Déficit energético estimado' : gap > 0 ? 'Superávit energético estimado' : 'Sem déficit nem superávit', `≈ ${U.fmt(Math.abs(gap))} kcal`) : ''}</ul>${warn}</div>`;
+    }
+
     const gap = e ? Math.round(plan.kcal) - Math.round(spent) : 0;
     const box = (label, value) => `<div><div class="muted small">${label}</div><div class="num"><strong>${value}</strong></div></div>`;
-    return `<div class="balance">
-      <div class="row" role="group" aria-label="Período">${[['day', 'Diário'], ['week', 'Semanal']].map(([k, l]) => `<button class="sm" aria-pressed="${period === k}" data-action="period" data-period="${k}">${l}</button>`).join('')}
-        ${week ? `<span class="small muted">Semana de ${U.fmtDate(w.days[0].date)} a ${U.fmtDate(w.days[6].date)}</span>` : ''}</div>
-      <div class="pair">${box(week ? 'Planejado para consumir na semana' : 'Planejado para consumir no dia', `${plan.estimated ? '≈ ' : ''}${U.fmt(plan.kcal)} kcal`)}
-        ${box(week ? 'Gasto estimado na semana' : 'Gasto estimado no dia', e ? `≈ ${U.fmt(spent)} kcal` : '—')}</div>
-      ${e ? `<div class="small muted">Planejado ${gap === 0 ? 'igual ao gasto estimado' : `${U.fmt(Math.abs(gap))} kcal ${gap < 0 ? 'abaixo' : 'acima'} do gasto estimado`}.</div>`
-        : '<div class="info">Para ver o gasto, preencha <strong>Gasto energético</strong> na <a href="#treino">aba Treino</a>.</div>'}
-      ${plan.invalid ? '<div class="error">Há item inválido na dieta: o total planejado está incompleto.</div>' : ''}
+    return `<div class="balance">${tabs}
+      <div class="pair">${box('Planejado para consumir no dia', `${approx}${U.fmt(plan.kcal)} kcal`)}
+        ${box('Gasto estimado no dia', e ? `≈ ${U.fmt(spent)} kcal` : '—')}</div>
+      ${e ? `<div class="small muted">Planejado ${gap === 0 ? 'igual ao gasto estimado' : `${U.fmt(Math.abs(gap))} kcal ${gap < 0 ? 'abaixo' : 'acima'} do gasto estimado`}.</div>` : ''}${warn}
     </div>`;
+  }
+
+  /** Lista da semana da data selecionada. Semanas anteriores ficam guardadas nas suas datas. */
+  function freeSection(date) {
+    const w = MC.store.freeWeek(date), current = w.start === U.weekStart(U.iso());
+    return `<section class="card"><header><h2>Refeições livres da semana</h2><button class="sm primary" data-action="free-add">+ Adicionar refeição livre</button></header>
+      <div class="small muted">${current ? 'Semana atual' : 'Semana selecionada'}: ${U.fmtDate(w.start)} a ${U.fmtDate(w.end)}</div>
+      <ul class="list">${w.list.map((x) => `<li><div><div>${U.esc(x.name)}</div><div class="small muted num">${U.fmtDate(x.date, { weekday: 'long', day: '2-digit', month: '2-digit' })} · ${U.fmt(x.kcal)} kcal (estimado)</div></div>
+        <div class="row"><button class="sm" data-action="free-edit" data-id="${U.esc(x.id)}">Editar</button><button class="sm danger" data-action="free-del" data-id="${U.esc(x.id)}" aria-label="Excluir ${U.esc(x.name)}">✕</button></div></li>`).join('')
+        || '<li class="empty">Nenhuma refeição livre nesta semana.</li>'}</ul>
+      <p class="num" style="margin-bottom:0"><strong>Total da semana:</strong> ${U.fmt(w.total)} kcal</p></section>`;
+  }
+
+  function freeForm(item) {
+    ui.form({
+      title: item ? 'Editar refeição livre' : 'Nova refeição livre',
+      fields: [
+        { name: 'name', label: 'Nome da refeição livre', value: item?.name, required: true, wide: true },
+        { name: 'date', label: 'Dia em que foi realizada', type: 'date', value: item?.date || MC.state.date, required: true },
+        { name: 'kcal', label: 'Calorias estimadas (kcal)', type: 'number', value: item?.kcal, required: true },
+      ],
+      onSubmit: (v) => {
+        if (!(v.kcal > 0 && v.kcal <= 20000)) throw new Error('Informe as calorias, entre 1 e 20000 kcal.');
+        const entry = { id: item?.id || U.uid('free'), name: v.name, date: v.date, kcal: v.kcal };
+        MC.store.update((d) => {
+          const list = (d.freeMeals = d.freeMeals || []);
+          const i = list.findIndex((x) => x.id === entry.id);
+          if (i < 0) list.push(entry); else list[i] = entry;
+        });
+        const otherWeek = U.weekStart(entry.date) !== U.weekStart(MC.state.date);
+        ui.toast(otherWeek ? `Salva na semana de ${U.fmtDate(U.weekStart(entry.date))}` : 'Refeição livre salva');
+      },
+    });
   }
 
   MC.views.dashboard = {
@@ -56,6 +104,7 @@
         <div class="grid three">${macro('Proteínas', 'p')}${macro('Carboidratos', 'c')}${macro('Gorduras', 'f')}</div>
         <section class="card"><header><h2>Refeições</h2><a href="#dieta" class="small">Editar dieta</a></header>
           <ul class="list">${planRows.concat(orphans).join('') || '<li class="empty">Nenhuma refeição cadastrada. Comece em Dieta.</li>'}</ul></section>
+        ${freeSection(date)}
         <div class="grid two">
           <section class="card"><header><h2>Água</h2><span class="num">${U.fmt(water)} / ${U.fmt(g.water)} ml</span></header>${ui.progress(water, g.water)}
             <div class="row" style="margin-top:10px">${[200, 300, 500].map((n) => `<button data-action="water" data-ml="${n}">+${n} ml</button>`).join('')}</div></section>
@@ -66,6 +115,9 @@
       </div>`;
     },
     actions: {
+      'free-add': () => freeForm(),
+      'free-edit': (el) => freeForm(MC.store.data.freeMeals.find((x) => x.id === el.dataset.id)),
+      'free-del': (el) => ui.confirm('Excluir esta refeição livre?', () => MC.store.update((d) => { d.freeMeals = d.freeMeals.filter((x) => x.id !== el.dataset.id); })),
       period: (el) => { period = el.dataset.period; MC.app.render(); },
       toggle: (el) => ui.run(() => MC.store.setConsumed(MC.state.date, el.dataset.id, !!el.dataset.on)),
       swap: (el) => { MC.views.swap.open(el.dataset.id); location.hash = 'trocas'; },
