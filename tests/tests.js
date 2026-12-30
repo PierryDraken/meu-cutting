@@ -77,5 +77,23 @@
     ok(s.weekly()[0].start === '2026-03-02');
   });
 
+  test('medida personalizada converte e é registrada com o nome', () => {
+    const food = { id: 'f1', name: 'Granola', kcal: 400, p: 10, c: 60, f: 12, measures: { med_1: { g: 160, est: false, label: 'xícara' } } };
+    const r = N.calcItem({ foodId: 'f1', qty: 1.5, unit: 'med_1' }, [food]);
+    eq(r.grams, 240); eq(r.kcal, 960); eq(r.p, 24); eq(r.c, 144); eq(r.f, 28.8);
+    ok(r.unitLabel === 'xícara' && !r.estimated);
+    ok(N.units(food).join() === 'g,med_1');
+  });
+  test('nomes repetidos são detectados sem acento e sem caixa', () => ok(N.normalize('  Feijão   PRETO ') === N.normalize('feijao preto')));
+  test('backup com medida personalizada é restaurado; o antigo também', () => {
+    const a = fresh(), b = fresh();
+    const old = a.exportJSON();
+    a.update((d) => { d.foods.push({ id: 'f1', name: 'Granola', kcal: 400, p: 10, c: 60, f: 12, source: '', estimated: false, demo: false, measures: { med_1: { g: 160, est: false, label: 'xícara' } } }); });
+    b.restore(a.exportJSON());
+    ok(b.data.foods.find((f) => f.id === 'f1').measures.med_1.label === 'xícara');
+    b.restore(old);
+    ok(!b.data.foods.some((f) => f.id === 'f1'));
+  });
+
   root.MC_TEST_RESULTS = results;
 })(typeof window !== 'undefined' ? window : globalThis);

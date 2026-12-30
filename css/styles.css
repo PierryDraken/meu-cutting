@@ -71,6 +71,10 @@ label.check{display:flex;gap:8px;align-items:center;font-size:.88rem}
 .tag.demo{color:var(--warn)}
 .tag.est{color:var(--muted)}
 .tag.ok{color:var(--ok)}
+.tag.mine{color:var(--accent)}
+.measure{display:grid;grid-template-columns:minmax(0,1fr) 90px auto;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.measure .check{grid-column:1/-1}
+#measures{margin:8px 0}
 .notice{background:#fbbf2414;border:1px solid #fbbf2455;border-radius:var(--radius);padding:10px 13px;margin-bottom:14px;font-size:.86rem}
 .info{background:var(--accent-soft);border:1px solid #3b82f655;border-radius:var(--radius);padding:10px 13px;font-size:.86rem}
 .empty{color:var(--muted);padding:12px 0}

@@ -76,7 +76,14 @@
 
     demo: (x) => (x ? ' <span class="tag demo">DEMO</span>' : ''),
     est: (x) => (x ? ' <span class="tag est" title="Contém valor ou peso de medida estimado">≈ estimado</span>' : ''),
-    qty: (i) => `${U.fmt(i.qty, 2)} ${i.unit === 'g' ? 'g' : i.unit === 'un' ? (i.qty > 1 ? 'unidades' : 'unidade') : i.unit + (i.qty > 1 ? (i.unit === 'colher' ? 'es' : 's') : '')}`,
+    /** Quantidade legível (já escapada). Recebe uma linha calculada (com unitLabel). */
+    qty(i) {
+      const n = U.fmt(i.qty, 2), label = i.unit === 'g' ? 'g' : i.unitLabel || MC.nutrition.UNITS[i.unit] || 'medida';
+      const plural = { unidade: 'unidades', colher: 'colheres', concha: 'conchas' };
+      if (i.unit === 'g') return `${n} g`;
+      if (i.qty <= 1) return `${n} ${esc(label)}`;
+      return plural[label] ? `${n} ${plural[label]}` : `${n} × ${esc(label)}`;
+    },
     macros: (t) => `${t.estimated ? '≈ ' : ''}${U.fmt(t.kcal)} kcal · P ${U.fmt(t.p, 1)} g · C ${U.fmt(t.c, 1)} g · G ${U.fmt(t.f, 1)} g`,
     progress(value, goal) {
       const pct = goal > 0 ? (value / goal) * 100 : 0;

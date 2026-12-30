@@ -16,7 +16,7 @@
   const str = (v, w) => (typeof v === 'string' && v.length <= 200 ? v : fail(`${w}: texto inválido`));
   const num = (v, w) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fail(`${w}: número inválido`));
   const optNum = (v, w) => (v === null || v === undefined ? null : num(v, w));
-  const unit = (v) => (v in N.UNITS ? v : fail(`unidade desconhecida: ${v}`));
+  const unit = (v) => (typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : fail(`medida inválida: ${v}`));
 
   const items = (list, w) => arr(list, w).forEach((i) => { obj(i, w); str(i.id, w); str(i.foodId, w); num(i.qty, `${w} quantidade`); unit(i.unit); });
   const nutrients = (x, w) => N.KEYS.forEach((k) => num(x[k], `${w} ${k}`));
@@ -29,7 +29,7 @@
     optNum(g.weight, 'meta de peso');
     arr(data.foods, 'alimentos').forEach((f) => {
       obj(f, 'alimento'); str(f.id, 'alimento'); str(f.name, 'nome do alimento'); nutrients(f, f.name);
-      Object.entries(obj(f.measures, 'medidas')).forEach(([u, m]) => { unit(u); num(m && m.g, `medida de ${f.name}`); });
+      Object.entries(obj(f.measures, 'medidas')).forEach(([u, m]) => { unit(u); num(m && m.g, `medida de ${f.name}`); if (m.label !== undefined) str(m.label, `medida de ${f.name}`); });
     });
     arr(data.meals, 'refeições').forEach((m) => {
       obj(m, 'refeição'); str(m.id, 'refeição'); str(m.name, 'nome da refeição'); str(m.time, 'horário');

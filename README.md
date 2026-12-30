@@ -20,6 +20,14 @@ Só o código fica público; seus registros ficam no seu navegador.
 
 Atualizações: publique os arquivos novos e abra o app com internet. Ao criar, renomear ou remover arquivos, atualize a lista `FILES` e aumente `VERSION` em `sw.js`.
 
+## Meus alimentos
+Em **Dieta → Meus alimentos**:
+- **+ Adicionar alimento:** nome, kcal, proteínas, carboidratos e gorduras por 100 g.
+- **Medidas caseiras:** quantas quiser, com o peso em gramas de 1 unidade de cada uma. Edite ou exclua quando precisar.
+- **Originais** (da demonstração): nome e nutrientes protegidos; só as medidas podem ser ajustadas.
+- Medidas ou alimentos em uso no plano não podem ser excluídos. O histórico registrado nunca muda.
+- "Remover dados demonstrativos", "Recarregar demonstração" e "Apagar todos os dados" (tela Dados) continuam afetando alimentos: exporte um backup antes.
+
 ## Seus dados
 - Ficam no LocalStorage **deste navegador e deste endereço**. O arquivo aberto no computador, o site publicado e o celular têm dados separados.
 - Para levar de um lugar a outro: **Dados → Exportar backup** e depois **Restaurar** no destino.
@@ -60,7 +68,7 @@ js/nutrition.js   cálculos (funções puras)
 js/seed.js        dados demonstrativos
 js/storage.js     LocalStorage, validação, backup
 js/ui.js          formulários e componentes
-js/views/*.js     uma tela por arquivo
+js/views/*.js     uma tela por arquivo (foods.js = Meus alimentos)
 js/app.js         navegação, eventos e registro do service worker
 manifest.json     dados de instalação (PWA)
 sw.js             cache para uso offline

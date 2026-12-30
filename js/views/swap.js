@@ -8,6 +8,9 @@
   const select = (key, label, options) => `<label class="field">${label}<select data-change="set" data-key="${key}">${options
     .map(([val, l]) => `<option value="${U.esc(val)}" ${val === v[key] ? 'selected' : ''}>${U.esc(l)}</option>`).join('')}</select></label>`;
 
+  /** ui.qty vem escapado; select() escapa de novo, então aqui usamos texto puro. */
+  const unitText = (row) => { const t = document.createElement('textarea'); t.innerHTML = ui.qty(row); return t.value; };
+
   /** Opção escolhida no modo refeição completa: "mealId|optionId". */
   function sources(meal, now) {
     const out = [];
@@ -59,14 +62,14 @@
     const r = replacement(now);
     return `<section class="card stack">
       <div class="form-grid">
-        ${select('itemId', 'Alimento que sai', now.items.map((i, n) => [i.id, `${now.rows[n].name} (${ui.qty(i)})`]))}
-        ${select('foodId', 'Alimento que entra', foods.map((f) => [f.id, f.name]))}
+        ${select('itemId', 'Alimento que sai', now.items.map((i, n) => [i.id, `${now.rows[n].name} (${unitText(now.rows[n])})`]))}
+        ${select('foodId', 'Alimento que entra', foods.map((f) => [f.id, MC.foods.optionName(f)]))}
         ${select('match', 'Quantidade calculada para', [['kcal', 'Mesmas calorias'], ['p', 'Mesma proteína'], ['c', 'Mesmo carboidrato'], ['f', 'Mesma gordura'], ['manual', 'Informar manualmente']])}
-        ${select('unit', 'Medida', N.units(food).map((u) => [u, N.UNITS[u]]))}
+        ${select('unit', 'Medida', N.units(food).map((u) => [u, N.unitLabel(food, u)]))}
         ${v.match === 'manual' ? `<label class="field">Quantidade<input inputmode="decimal" data-change="set" data-key="qty" value="${U.esc(v.qty)}"></label>` : ''}
       </div>
       ${r.error ? `<div class="error">${r.error}</div>` : `
-        <div class="info">Entra <strong>${ui.qty(r.item)}</strong> de ${U.esc(r.row.name)}${v.unit !== 'g' ? ` (${U.fmt(r.row.grams)} g)` : ''}${ui.est(r.row.estimated)}. Os outros alimentos não mudam.</div>
+        <div class="info">Entra <strong>${ui.qty(r.row)}</strong> de ${U.esc(r.row.name)}${v.unit !== 'g' ? ` (${U.fmt(r.row.grams)} g)` : ''}${ui.est(r.row.estimated)}. Os outros alimentos não mudam.</div>
         <h3>Só o alimento</h3>${ui.compare(r.orig, r.row, 'Sai', 'Entra')}
         <h3>Refeição inteira</h3>${ui.compare(now.total, r.total)}
         <div class="row"><button class="primary" data-action="item-day">Trocar só neste dia</button><button data-action="item-plan">Trocar no plano</button></div>`}
