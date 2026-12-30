@@ -26,6 +26,14 @@ Atualizações: publique os arquivos novos e abra o app com internet. Ao criar, 
 - Cada registro conta como um treino na meta semanal.
 - Registros do formato anterior continuam salvos; os de um mesmo dia contam como um treino. Ao editar um deles, os exercícios vão para as observações.
 
+## Cardio e passos
+Em **Treino**:
+- **Metas semanais** (segunda a domingo) de minutos de cardio e de passos. Mudar a meta vale da semana atual em diante.
+- **Cardio:** modalidade, duração, data e observação (distância e kcal opcionais).
+- **Passos:** quantidade e data. Estimativa: `passos × 0,70 m × peso × 0,5 kcal/kg/km`.
+- No Resumo semanal, os passos aparecem em linha própria e são somados ao gasto de Harris-Benedict. O cardio não é somado. O gasto diário não muda.
+- Atenção: o nível de atividade pode já incluir parte dos passos.
+
 ## Gasto energético
 - **Treino → Gasto energético** (no fim da tela): sexo biológico, idade (18–100), peso, altura e nível de atividade. Recalcula e salva sozinho.
 - Fórmula de Harris-Benedict revisada (1984). `GET = TMB × fator` e `semana = GET × 7`.

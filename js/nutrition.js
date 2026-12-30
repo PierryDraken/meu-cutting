@@ -74,5 +74,11 @@
     return { bmr, daily, weekly: daily * 7 };
   }
 
-  MC.nutrition = { ACTIVITY, LIMITS, within, energy, KEYS, UNITS, normalize, unitLabel, zero, gramsPerUnit, units, isEstimated, calcItem, calcItems, sum, diff, equivalentQty };
+  /* ---------- Passos (estimativa) ----------
+   *  Passo médio de 0,70 m; custo líquido de caminhar ≈ 0,5 kcal por kg por km
+   *  (equação de caminhada do ACSM, sem a parcela de repouso, já contida na TMB). */
+  const STEP_M = 0.7, KCAL_KG_KM = 0.5;
+  const stepsKcal = (steps, weight) => (weight > 0 ? Math.round(((steps * STEP_M) / 1000) * weight * KCAL_KG_KM) : null);
+
+  MC.nutrition = { STEP_M, KCAL_KG_KM, stepsKcal, ACTIVITY, LIMITS, within, energy, KEYS, UNITS, normalize, unitLabel, zero, gramsPerUnit, units, isEstimated, calcItem, calcItems, sum, diff, equivalentQty };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,4 +1,4 @@
-/** Hidratação, cardio e gasto energético. A musculação fica em gym.js. */
+/** Hidratação e gasto energético. Cardio/passos ficam em cardio.js; musculação, em gym.js. */
 (function () {
   const MC = window.MC;
   const { util: U, ui } = MC;
@@ -24,19 +24,6 @@
       onSubmit: (v) => {
         if (!(v.ml > 0 && v.ml <= 5000)) throw new Error('Informe entre 1 e 5000 ml.');
         save('water', { id: x?.id || U.uid('w'), ...v });
-      },
-    }),
-    cardio: (x) => ui.form({
-      title: 'Cardio',
-      fields: [
-        { name: 'type', label: 'Atividade', value: x?.type ?? 'Caminhada', required: true, wide: true },
-        { name: 'minutes', label: 'Duração (min)', type: 'number', value: x?.minutes ?? 30, required: true },
-        { name: 'km', label: 'Distância (km, opcional)', type: 'number', value: x?.km },
-        { name: 'kcal', label: 'Gasto estimado (kcal, opcional)', type: 'number', value: x?.kcal, wide: true },
-      ],
-      onSubmit: (v) => {
-        if (!(v.minutes > 0 && v.minutes <= 1440)) throw new Error('Informe uma duração entre 1 e 1440 minutos.');
-        save('cardio', { id: x?.id || U.uid('c'), ...v });
       },
     }),
   };
@@ -72,7 +59,7 @@
       </div>
       <div class="error" id="energy-error" role="alert"></div>
       <div id="energy-results" aria-live="polite">${energyResults(e)}</div>
-      <div class="small muted">Estimativa pela fórmula de Harris-Benedict revisada (1984). Os dados são salvos automaticamente. O nível de atividade já considera os treinos, por isso o cardio registrado não é somado.</div></section>`;
+      <div class="small muted">Estimativa pela fórmula de Harris-Benedict revisada (1984). Os dados são salvos automaticamente. O nível de atividade já considera os treinos, por isso o cardio registrado não é somado. As calorias dos passos são somadas só na visão semanal do Resumo.</div></section>`;
   }
 
   /** Recalcula e salva a cada alteração, sem redesenhar a tela (mantém o cursor no campo). */
@@ -89,7 +76,13 @@
         if (raw && !ok) errors.push(`${names[key]}: informe um valor entre ${MC.nutrition.LIMITS[key].join(' e ')}.`);
       }
     });
-    try { MC.store.update((d) => { d.energy = next; }); } catch (e) { errors.push('Não foi possível salvar: ' + e.message); }
+    try {
+      MC.store.update((d) => {
+        d.energy = next;
+        // Passos da semana atual passam a usar o peso novo; semanas passadas não mudam.
+        if (next.weight) (d.steps || []).forEach((x) => { if (x.date >= U.weekStart(U.iso())) x.weight = next.weight; });
+      });
+    } catch (e) { errors.push('Não foi possível salvar: ' + e.message); }
     document.getElementById('energy-error').textContent = errors.join(' ');
     document.getElementById('energy-results').innerHTML = energyResults(next);
   }
@@ -98,18 +91,18 @@
     title: 'Treino',
     addWater(ml) { ui.run(() => save('water', { id: U.uid('w'), ml, time: now() }), `+${ml} ml`); },
     render() {
-      const s = MC.store, day = s.day(MC.state.date), g = s.data.goals, total = s.water(day), min = s.cardioMin(day);
+      const s = MC.store, day = s.day(MC.state.date), g = s.data.goals, total = s.water(day);
       return `<div class="head"><h1>Acompanhamento</h1>${ui.dateBar()}</div><div class="grid three">
         ${section('water', 'Hidratação', `${U.fmt(total)} / ${U.fmt(g.water)} ml`, day.water, (x) => `${U.fmt(x.ml)} ml <span class="muted small">${U.esc(x.time)}</span>`,
           `${ui.progress(total, g.water)}<div class="row" style="margin-top:8px">${[200, 300, 500].map((n) => `<button class="sm" data-action="water" data-ml="${n}">+${n}</button>`).join('')}</div>`)}
-        ${section('cardio', 'Cardio', `${U.fmt(min)} / ${U.fmt(g.cardio)} min`, day.cardio,
-          (x) => `${U.esc(x.type)} · ${U.fmt(x.minutes)} min${x.km !== null ? ` · ${U.fmt(x.km, 2)} km` : ''}${x.kcal !== null ? ` · ≈ ${U.fmt(x.kcal)} kcal (estimado)` : ''}`, ui.progress(min, g.cardio))}
+        ${MC.cardio.cards(MC.state.date)}
         ${MC.gym.card(MC.state.date, g.strength)}
       </div>${energyCard()}`;
     },
     inputs: { energy: onEnergyInput },
     actions: {
       ...MC.gym.actions,
+      ...MC.cardio.actions,
       water: (el) => MC.views.tracking.addWater(Number(el.dataset.ml)),
       add: (el) => forms[el.dataset.key](),
       edit: (el) => forms[el.dataset.key](find(el.dataset.key, el.dataset.id)),

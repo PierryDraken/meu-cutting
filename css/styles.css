@@ -75,6 +75,7 @@ label.check{display:flex;gap:8px;align-items:center;font-size:.88rem}
 .measure{display:grid;grid-template-columns:minmax(0,1fr) 90px auto;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .measure .check{grid-column:1/-1}
 #measures{margin:8px 0}
+#cardio-history summary{cursor:pointer}
 textarea{resize:vertical}
 .notes{white-space:pre-line;overflow-wrap:anywhere}
 .list h3{overflow-wrap:anywhere}

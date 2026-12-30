@@ -38,6 +38,19 @@
       opts.forEach((o) => { str(o.id, 'opção'); str(o.name, 'nome da opção'); items(o.items, 'item'); });
       str(m.defaultOptionId, 'opção padrão');
     });
+    // Opcionais: passos e metas semanais (backups antigos não têm).
+    if (data.steps !== undefined) {
+      arr(data.steps, 'passos').forEach((x) => {
+        obj(x, 'passos'); str(x.id, 'passos'); num(x.steps, 'passos'); optNum(x.weight, 'peso nos passos');
+        if (typeof x.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) fail('passos: data inválida');
+      });
+    }
+    if (data.weekGoals !== undefined) {
+      Object.entries(obj(data.weekGoals, 'metas semanais')).forEach(([week, g]) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) fail('metas semanais: data inválida');
+        obj(g, week); optNum(g.cardio, 'meta de cardio'); optNum(g.steps, 'meta de passos');
+      });
+    }
     // Opcionais: perfil e histórico de adesão.
     const isDate = (v, w) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : fail(`${w}: data inválida`));
     const config = (x, w) => { num(x.limit, `${w}: limite`); if (!['lose', 'gain', 'maintain'].includes(x.goal)) fail(`${w}: objetivo inválido`); };
@@ -78,7 +91,7 @@
         }
       });
       arr(d.water, date).forEach((w) => { str(w.id, date); num(w.ml, 'água'); str(w.time, date); });
-      arr(d.cardio, date).forEach((c) => { str(c.id, date); str(c.type, date); num(c.minutes, 'minutos'); optNum(c.km, 'km'); optNum(c.kcal, 'kcal do cardio'); });
+      arr(d.cardio, date).forEach((c) => { str(c.id, date); str(c.type, date); num(c.minutes, 'minutos'); optNum(c.km, 'km'); optNum(c.kcal, 'kcal do cardio'); if (c.notes !== undefined && (typeof c.notes !== 'string' || c.notes.length > 500)) fail(`${date}: observação do cardio inválida`); });
       arr(d.strength, date).forEach((s) => {
         str(s.id, date);
         // Diário (name) ou formato anterior (exercise), ambos aceitos.
@@ -204,6 +217,28 @@
         const start = U.weekStart(date), end = U.addDays(start, 6);
         const list = (data.freeMeals || []).filter((x) => x.date >= start && x.date <= end).sort((a, b) => a.date.localeCompare(b.date));
         return { start, end, list, total: list.reduce((s, x) => s + x.kcal, 0) };
+      },
+      /** Metas semanais valendo na semana da data: a última definida até ela. */
+      weekGoals(date) {
+        const start = U.weekStart(date);
+        const key = Object.keys(data.weekGoals || {}).filter((w) => w <= start).sort().pop();
+        return { cardio: null, steps: null, ...(key ? data.weekGoals[key] : {}) };
+      },
+      setWeekGoal(name, value, today = U.iso()) {
+        const next = { ...this.weekGoals(today), [name]: value };
+        this.update((d) => { (d.weekGoals = d.weekGoals || {})[U.weekStart(today)] = next; });
+      },
+      cardioWeek(date) {
+        const start = U.weekStart(date), list = [];
+        for (let i = 0; i < 7; i++) { const d = U.addDays(start, i); this.day(d).cardio.forEach((entry) => list.push({ date: d, entry })); }
+        return { start, list, total: list.reduce((s, x) => s + x.entry.minutes, 0) };
+      },
+      /** Passos da semana. Cada registro é estimado com o peso guardado nele (ou o atual). */
+      stepsWeek(date) {
+        const start = U.weekStart(date), end = U.addDays(start, 6), weight = data.energy?.weight;
+        const list = (data.steps || []).filter((x) => x.date >= start && x.date <= end).sort((a, b) => a.date.localeCompare(b.date))
+          .map((x) => ({ ...x, kcal: N.stepsKcal(x.steps, x.weight || weight) }));
+        return { start, list, total: list.reduce((s, x) => s + x.steps, 0), kcal: list.reduce((s, x) => s + (x.kcal || 0), 0), missing: list.some((x) => x.kcal === null) };
       },
       planned(date) { return N.sum(data.meals.map((m) => this.mealOn(date, m).total)); },
       water: (day) => day.water.reduce((s, w) => s + w.ml, 0),

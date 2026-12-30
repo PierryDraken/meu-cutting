@@ -21,14 +21,18 @@
     if (week) {
       // Soma dos valores já arredondados, para a conta na tela fechar exatamente.
       const diet = Math.round(plan.kcal), free = Math.round(s.freeWeek(date).total), total = diet + free;
-      const gap = e ? total - Math.round(spent) : null;
+      const steps = s.stepsWeek(date);
+      const expenditure = e ? Math.round(spent) + steps.kcal : null; // o cardio não é somado
+      const gap = e ? total - expenditure : null;
       const line = (label, value) => `<li><div class="muted">${label}</div><strong class="num">${value}</strong></li>`;
       return `<div class="balance">${tabs}
         <ul class="list small">${line('Calorias planejadas da dieta', `${approx}${U.fmt(diet)} kcal`)}
           ${line('Calorias adicionais das refeições livres', `+ ${U.fmt(free)} kcal`)}
           ${line('Consumo semanal total considerado', `≈ ${U.fmt(total)} kcal`)}
-          ${line('Gasto energético semanal estimado', e ? `≈ ${U.fmt(spent)} kcal` : '—')}
-          ${e ? line(gap < 0 ? 'Déficit energético estimado' : gap > 0 ? 'Superávit energético estimado' : 'Sem déficit nem superávit', `≈ ${U.fmt(Math.abs(gap))} kcal`) : ''}</ul>${warn}</div>`;
+          ${line('Gasto por Harris-Benedict (semana)', e ? `≈ ${U.fmt(spent)} kcal` : '—')}
+          ${line('Calorias estimadas dos passos', `+ ${U.fmt(steps.kcal)} kcal`)}
+          ${line('Gasto energético semanal estimado', e ? `≈ ${U.fmt(expenditure)} kcal` : '—')}
+          ${e ? line(gap < 0 ? 'Déficit energético estimado' : gap > 0 ? 'Superávit energético estimado' : 'Sem déficit nem superávit', `≈ ${U.fmt(Math.abs(gap))} kcal`) : ''}</ul>${steps.missing ? '<div class="info">Há passos sem estimativa: informe seu peso em <a href="#treino">Gasto energético</a>.</div>' : ''}${warn}</div>`;
     }
 
     const gap = e ? Math.round(plan.kcal) - Math.round(spent) : 0;
@@ -122,6 +126,7 @@
             <div class="row" style="margin-top:10px">${[200, 300, 500].map((n) => `<button data-action="water" data-ml="${n}">+${n} ml</button>`).join('')}</div></section>
           <section class="card"><header><h2>Cardio e musculação</h2><a href="#treino" class="small">Registrar</a></header>
             <div class="num">${U.fmt(cardio)} / ${U.fmt(g.cardio)} min de cardio</div>${ui.progress(cardio, g.cardio)}
+            <div class="small num" style="margin-top:6px">Semana: cardio ${U.fmt(s.cardioWeek(date).total)}${s.weekGoals(date).cardio ? ' / ' + U.fmt(s.weekGoals(date).cardio) : ''} min · passos ${U.fmt(s.stepsWeek(date).total)}${s.weekGoals(date).steps ? ' / ' + U.fmt(s.weekGoals(date).steps) : ''}</div>
             <div class="small muted" style="margin-top:8px">${s.sessions(day)} treino(s) de musculação${day.strength.some((x) => x.name) ? ': ' + day.strength.filter((x) => x.name).map((x) => U.esc(x.name)).join(', ') : ''}. As calorias de cardio não são descontadas da dieta.</div></section>
         </div>
       </div>`;

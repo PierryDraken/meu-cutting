@@ -241,5 +241,29 @@
     ok(JSON.stringify(a.data) === JSON.stringify(b.data));
   });
 
+  test('passos: estimativa por registro', () => {
+    eq(N.stepsKcal(10000, 70), 245);
+    eq(N.stepsKcal(5000, 80), 140);
+    ok(N.stepsKcal(5000, null) === null);
+  });
+  test('passos e cardio somam só a semana (seg–dom)', () => {
+    const s = fresh(); s.replace(MC.seed.empty());
+    s.update((d) => {
+      d.steps = [{ id: 'a', date: '2026-03-02', steps: 10000, weight: 70 }, { id: 'b', date: '2026-03-08', steps: 5000, weight: 70 }, { id: 'c', date: '2026-03-09', steps: 9000, weight: 70 }];
+      s.ensureDay(d, '2026-03-03').cardio.push({ id: 'x', type: 'Corrida', minutes: 70, km: null, kcal: null });
+      s.ensureDay(d, '2026-03-07').cardio.push({ id: 'y', type: 'Esteira', minutes: 50, km: null, kcal: null });
+    });
+    eq(s.stepsWeek('2026-03-05').total, 15000); eq(s.stepsWeek('2026-03-05').kcal, 245 + 123);
+    eq(s.stepsWeek('2026-03-09').total, 9000); eq(s.cardioWeek('2026-03-05').total, 120); eq(s.cardioWeek('2026-03-09').total, 0);
+  });
+  test('meta semanal vale daqui para a frente e entra no backup', () => {
+    const s = fresh(), b = fresh(), old = fresh().exportJSON();
+    s.setWeekGoal('cardio', 200, '2026-03-02'); s.setWeekGoal('steps', 25000, '2026-03-04'); s.setWeekGoal('cardio', 300, '2026-03-11');
+    eq(s.weekGoals('2026-03-02').cardio, 200); eq(s.weekGoals('2026-03-16').cardio, 300); eq(s.weekGoals('2026-03-16').steps, 25000);
+    ok(s.weekGoals('2026-02-23').cardio === null);
+    b.restore(s.exportJSON()); eq(b.weekGoals('2026-03-02').steps, 25000);
+    b.restore(old); ok(b.data.weekGoals === undefined && b.data.steps === undefined);
+  });
+
   root.MC_TEST_RESULTS = results;
 })(typeof window !== 'undefined' ? window : globalThis);
