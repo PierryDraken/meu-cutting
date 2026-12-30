@@ -1,0 +1,65 @@
+# Meu Cutting
+
+Acompanhamento de dieta, nutrição e atividades físicas. HTML, CSS e JavaScript puros, sem dependências, sem servidor e sem APIs.
+
+## Rodar no computador
+Descompacte e abra `index.html` no navegador.
+
+## Publicar no GitHub Pages
+1. Crie um repositório no GitHub (no plano gratuito, ele precisa ser público).
+2. Em **Add file → Upload files**, envie o *conteúdo* da pasta `meu-cutting` (o `index.html` deve ficar na raiz). Faça o commit.
+3. Em **Settings → Pages**, escolha **Deploy from a branch**, branch `main`, pasta `/ (root)` e salve.
+4. Aguarde o endereço aparecer (`https://SEU-USUARIO.github.io/NOME-DO-REPO/`).
+
+Só o código fica público; seus registros ficam no seu navegador.
+
+## Seus dados
+- Ficam no LocalStorage **deste navegador e deste endereço**. O arquivo aberto no computador, o site publicado e o celular têm dados separados.
+- Para levar de um lugar a outro: **Dados → Exportar backup** e depois **Restaurar** no destino.
+- Faça backup com frequência.
+
+## Roteiro de teste
+| Passo | Resultado esperado |
+|---|---|
+| Resumo → "Comi" no Almoço demo | calorias e macros sobem |
+| Resumo → +300 ml | barra de água avança |
+| Dieta → Alimentos → novo alimento com "gramas por colher" | a medida "colher" aparece ao usá-lo |
+| Dieta → + refeição → + alimento → + opção | refeição com alternativas |
+| Trocas → Jantar → Um alimento → frango por patinho, mesmas calorias | 109 g; a batata-doce não muda |
+| Trocas → Trocar só neste dia → avance um dia | o outro dia segue o plano |
+| Treino → registrar cardio e musculação | aparecem no Resumo |
+| Evolução → Editar metas e Registrar peso | gráfico, médias e histórico atualizam |
+| Dados → Exportar → Apagar tudo → Restaurar | tudo volta |
+
+Testes automáticos: abra `tests/tests.html` ou rode `node tests/run.js`.
+
+## Como os cálculos funcionam
+- Nutrientes são guardados **por 100 g**: `valor = por100g × gramas ÷ 100`.
+- `gramas = quantidade × gramas da medida` (unidade, colher, concha). Sem peso cadastrado, a medida não fica disponível.
+- Troca equivalente: iguala calorias, proteína, carboidrato ou gordura; arredonda para 1 g ou 0,25 medida.
+- "≈ estimado" indica nutriente ou peso de medida estimado.
+- Ao marcar "Comi", os valores são fotografados: mudar o plano depois não altera o histórico.
+- Calorias de cardio são só informativas.
+
+## Dados demonstrativos
+Marcados com **DEMO**. Nutrientes da TACO 4ª ed. (NEPA/UNICAMP), conferidos em reproduções online (tabelatacoonline.com.br; batata-doce em solufition.com.br). Pesos de medidas caseiras são estimativas. Metas e histórico são fictícios e não são recomendação nutricional.
+
+## Estrutura
+```
+index.html
+css/styles.css
+js/util.js        datas, números, escape de HTML
+js/nutrition.js   cálculos (funções puras)
+js/seed.js        dados demonstrativos
+js/storage.js     LocalStorage, validação, backup
+js/ui.js          formulários e componentes
+js/views/*.js     uma tela por arquivo
+js/app.js         navegação e eventos
+tests/            testes automáticos
+```
+
+## Múltiplos usuários (futuro)
+Cada usuário já tem sua própria chave (`meucutting:user:<id>`) e há um índice em `meucutting:meta`. Ainda não há tela de troca de usuário nem autenticação; para sincronizar entre aparelhos, será preciso um servidor, substituindo `js/storage.js`.
+
+## Limitações desta entrega
+Sem sincronização entre aparelhos, sem instalação como app (PWA) e sem uso offline garantido no site publicado.

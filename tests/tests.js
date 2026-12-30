@@ -1,0 +1,81 @@
+/** Testes dos cálculos e do armazenamento. Rodam no navegador (tests.html) ou: node tests/run.js */
+(function (root) {
+  const MC = root.MC;
+  const N = MC.nutrition;
+  const results = [];
+  const test = (name, fn) => { try { fn(); results.push([true, name]); } catch (e) { results.push([false, `${name} — ${e.message}`]); } };
+  const eq = (a, b, msg = '') => { if (Math.abs(a - b) > 1e-6) throw new Error(`${msg} esperado ${b}, obtido ${a}`); };
+  const ok = (c, msg) => { if (!c) throw new Error(msg || 'condição falsa'); };
+  const throws = (fn) => { try { fn(); } catch { return; } throw new Error('deveria ter falhado'); };
+  const memory = () => {
+    const m = new Map();
+    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), key: (i) => [...m.keys()][i], get length() { return m.size; } };
+  };
+  const fresh = () => { const s = MC.storage.createStore(memory()); s.load(); return s; };
+  const today = MC.util.iso();
+  const foods = MC.seed.demo().foods;
+
+  test('gramas: 150 g de frango = 238,5 kcal e 48 g de proteína', () => {
+    const r = N.calcItem({ foodId: 'd_frango', qty: 150, unit: 'g' }, foods);
+    eq(r.kcal, 238.5); eq(r.p, 48); ok(!r.estimated);
+  });
+  test('colher, concha e unidade convertem para gramas e marcam estimativa', () => {
+    eq(N.calcItem({ foodId: 'd_arroz', qty: 5, unit: 'colher' }, foods).grams, 125);
+    eq(N.calcItem({ foodId: 'd_feijao', qty: 1, unit: 'concha' }, foods).kcal, 60.8);
+    const ovo = N.calcItem({ foodId: 'd_ovo', qty: 2, unit: 'un' }, foods);
+    eq(ovo.kcal, 146); ok(ovo.estimated);
+  });
+  test('medida não cadastrada é inválida, nunca inventada', () => ok(N.calcItem({ foodId: 'd_frango', qty: 1, unit: 'concha' }, foods).invalid));
+  test('equivalência por calorias arredonda para gramas inteiros', () => {
+    eq(N.equivalentQty(238.5, foods.find((f) => f.id === 'd_patinho'), 'g', 'kcal'), 109);
+    ok(N.equivalentQty(10, foods.find((f) => f.id === 'd_frango'), 'g', 'c') === null);
+  });
+  test('refeição consumida não muda quando o alimento é editado', () => {
+    const s = fresh();
+    s.setConsumed(today, 'd_almoco', true);
+    const before = s.consumed(today).kcal;
+    s.update((d) => { d.foods.find((f) => f.id === 'd_frango').kcal = 500; });
+    eq(s.consumed(today).kcal, before);
+  });
+  test('troca do dia não altera o plano nem outros dias', () => {
+    const s = fresh(), meal = s.data.meals[1];
+    const items = MC.util.clone(meal.options[0].items);
+    items[0].foodId = 'd_patinho';
+    s.update((d) => { s.ensureDay(d, today).meals[meal.id] = { optionId: meal.options[0].id, items, consumed: null }; });
+    ok(s.data.meals[1].options[0].items[0].foodId === 'd_frango');
+    ok(s.mealOn(today, s.data.meals[1]).items[0].foodId === 'd_patinho');
+    ok(s.mealOn('2000-01-01', s.data.meals[1]).items[0].foodId === 'd_frango');
+  });
+  test('backup e restauração preservam tudo', () => {
+    const a = fresh(), b = fresh();
+    a.update((d) => { d.goals.kcal = 1777; });
+    b.restore(a.exportJSON());
+    ok(JSON.stringify(a.data) === JSON.stringify(b.data));
+  });
+  test('backup inválido é recusado sem alterar os dados', () => {
+    const s = fresh(), before = JSON.stringify(s.data);
+    throws(() => s.restore('isto não é json'));
+    throws(() => s.restore('{"app":"outro"}'));
+    const bad = JSON.parse(s.exportJSON()); bad.data.foods[0].kcal = -5;
+    throws(() => s.restore(JSON.stringify(bad)));
+    ok(JSON.stringify(s.data) === before);
+  });
+  test('remover demonstração preserva o que é do usuário', () => {
+    const s = fresh();
+    s.update((d) => { s.ensureDay(d, today).water.push({ id: 'meu', ml: 300, time: '08:00' }); });
+    s.removeDemo();
+    eq(s.data.foods.length, 0); eq(s.data.meals.length, 0); eq(s.water(s.day(today)), 300); ok(!s.hasDemo());
+  });
+  test('média semanal considera só dias com registro', () => {
+    const s = fresh();
+    s.replace(MC.seed.empty());
+    s.update((d) => {
+      s.ensureDay(d, '2026-03-02').water.push({ id: 'a', ml: 1000, time: '08:00' });
+      s.ensureDay(d, '2026-03-04').water.push({ id: 'b', ml: 2000, time: '08:00' });
+    });
+    eq(s.weekly()[0].water, 1500);
+    ok(s.weekly()[0].start === '2026-03-02');
+  });
+
+  root.MC_TEST_RESULTS = results;
+})(typeof window !== 'undefined' ? window : globalThis);

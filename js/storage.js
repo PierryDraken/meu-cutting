@@ -1,0 +1,210 @@
+/** Persistência em LocalStorage, backup/restauração e operações sobre os dados.
+ *  Multiusuário no futuro: um índice (meta) e uma chave de dados por usuário.
+ *  Para trocar por um servidor, substitua apenas este arquivo. */
+(function (root) {
+  const MC = root.MC;
+  const U = MC.util;
+  const N = MC.nutrition;
+  const SCHEMA = 1;
+  const META = 'meucutting:meta';
+  const userKey = (id) => `meucutting:user:${id}`;
+
+  /* ---------- Validação (usada na leitura e na restauração) ---------- */
+  const fail = (msg) => { throw new Error(msg); };
+  const obj = (v, w) => (v && typeof v === 'object' && !Array.isArray(v) ? v : fail(`${w}: objeto esperado`));
+  const arr = (v, w) => (Array.isArray(v) ? v : fail(`${w}: lista esperada`));
+  const str = (v, w) => (typeof v === 'string' && v.length <= 200 ? v : fail(`${w}: texto inválido`));
+  const num = (v, w) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fail(`${w}: número inválido`));
+  const optNum = (v, w) => (v === null || v === undefined ? null : num(v, w));
+  const unit = (v) => (v in N.UNITS ? v : fail(`unidade desconhecida: ${v}`));
+
+  const items = (list, w) => arr(list, w).forEach((i) => { obj(i, w); str(i.id, w); str(i.foodId, w); num(i.qty, `${w} quantidade`); unit(i.unit); });
+  const nutrients = (x, w) => N.KEYS.forEach((k) => num(x[k], `${w} ${k}`));
+
+  /** Lança Error com mensagem legível se a estrutura não for válida. */
+  function validate(data) {
+    obj(data, 'dados');
+    const g = obj(data.goals, 'metas');
+    ['kcal', 'p', 'c', 'f', 'water', 'cardio', 'strength'].forEach((k) => num(g[k], `meta ${k}`));
+    optNum(g.weight, 'meta de peso');
+    arr(data.foods, 'alimentos').forEach((f) => {
+      obj(f, 'alimento'); str(f.id, 'alimento'); str(f.name, 'nome do alimento'); nutrients(f, f.name);
+      Object.entries(obj(f.measures, 'medidas')).forEach(([u, m]) => { unit(u); num(m && m.g, `medida de ${f.name}`); });
+    });
+    arr(data.meals, 'refeições').forEach((m) => {
+      obj(m, 'refeição'); str(m.id, 'refeição'); str(m.name, 'nome da refeição'); str(m.time, 'horário');
+      const opts = arr(m.options, 'opções');
+      if (!opts.length) fail(`refeição ${m.name} sem opções`);
+      opts.forEach((o) => { str(o.id, 'opção'); str(o.name, 'nome da opção'); items(o.items, 'item'); });
+      str(m.defaultOptionId, 'opção padrão');
+    });
+    Object.entries(obj(data.days, 'histórico')).forEach(([date, d]) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(`data inválida: ${date}`);
+      obj(d, date);
+      Object.values(obj(d.meals, date)).forEach((e) => {
+        obj(e, date);
+        if (e.items) items(e.items, date);
+        if (e.consumed) {
+          str(e.consumed.mealName, date); str(e.consumed.optionName, date); nutrients(obj(e.consumed.total, date), date);
+          arr(e.consumed.rows, date).forEach((r) => { str(r.name, date); num(r.qty, date); unit(r.unit); nutrients(r, date); });
+        }
+      });
+      arr(d.water, date).forEach((w) => { str(w.id, date); num(w.ml, 'água'); str(w.time, date); });
+      arr(d.cardio, date).forEach((c) => { str(c.id, date); str(c.type, date); num(c.minutes, 'minutos'); optNum(c.km, 'km'); optNum(c.kcal, 'kcal do cardio'); });
+      arr(d.strength, date).forEach((s) => { str(s.id, date); str(s.exercise, date); num(s.sets, 'séries'); num(s.reps, 'repetições'); num(s.load, 'carga'); });
+      optNum(d.weight, 'peso');
+    });
+    return data;
+  }
+
+  /* ---------- Store ---------- */
+  function createStore(backend) {
+    let meta, data;
+    const write = (k, v) => backend.setItem(k, JSON.stringify(v));
+
+    const store = {
+      get data() { return data; },
+      get user() { return meta.users.find((u) => u.id === meta.activeUserId); },
+
+      /** Carrega (ou cria com dados demonstrativos). Dados corrompidos NÃO são sobrescritos. */
+      load() {
+        const raw = backend.getItem(META);
+        if (!raw) {
+          meta = { schema: SCHEMA, activeUserId: 'u1', users: [{ id: 'u1', name: 'Eu' }] };
+          data = MC.seed.demo();
+          write(userKey('u1'), data);
+          write(META, meta);
+          return;
+        }
+        meta = JSON.parse(raw);
+        const stored = backend.getItem(userKey(meta.activeUserId));
+        data = stored ? validate(JSON.parse(stored)) : MC.seed.empty();
+      },
+      rawDump() {
+        const out = {};
+        for (let i = 0; i < backend.length; i++) {
+          const k = backend.key(i);
+          if (k.startsWith('meucutting:')) out[k] = backend.getItem(k);
+        }
+        return JSON.stringify(out, null, 2);
+      },
+
+      /** Aplica uma alteração e grava. Se gravar falhar, desfaz. */
+      update(fn) {
+        const before = U.clone(data);
+        try {
+          fn(data);
+          write(userKey(meta.activeUserId), data);
+        } catch (e) { data = before; throw e; }
+      },
+      setUserName(name) { this.user.name = name; write(META, meta); },
+
+      exportJSON() {
+        return JSON.stringify({ app: 'meu-cutting', schema: SCHEMA, exportedAt: new Date().toISOString(), user: { name: this.user.name }, data }, null, 2);
+      },
+      /** Valida o backup inteiro ANTES de substituir qualquer coisa. */
+      parseBackup(text) {
+        let b;
+        try { b = JSON.parse(text); } catch { fail('O arquivo não é um JSON válido.'); }
+        if (!b || b.app !== 'meu-cutting') fail('Este arquivo não é um backup do Meu Cutting.');
+        if (b.schema !== SCHEMA) fail(`Versão de backup não suportada: ${b.schema}`);
+        validate(b.data);
+        return b;
+      },
+      restore(text) {
+        const b = this.parseBackup(text);
+        this.replace(b.data);
+        if (b.user && typeof b.user.name === 'string') this.setUserName(b.user.name.slice(0, 60));
+      },
+      replace(next) { write(userKey(meta.activeUserId), next); data = next; },
+
+      /* ----- Consultas do dia ----- */
+      day(date) { return data.days[date] || { meals: {}, water: [], cardio: [], strength: [], weight: null }; },
+      ensureDay(d, date) { return (d.days[date] = d.days[date] || { meals: {}, water: [], cardio: [], strength: [], weight: null }); },
+
+      /** Refeição como vale em determinada data: registro consumido > troca do dia > plano. */
+      mealOn(date, meal) {
+        const e = this.day(date).meals[meal.id] || {};
+        const option = meal.options.find((o) => o.id === (e.optionId || meal.defaultOptionId)) || meal.options[0];
+        const list = e.items || option.items;
+        if (e.consumed) {
+          return { option, items: list, rows: e.consumed.rows, total: e.consumed.total, optionName: e.consumed.optionName, consumed: true, changed: !!e.items };
+        }
+        const changed = !!e.items || option.id !== meal.defaultOptionId;
+        return { option, items: list, ...N.calcItems(list, data.foods), optionName: e.label || (e.items ? `${option.name} (com troca)` : option.name), consumed: false, changed };
+      },
+      setConsumed(date, mealId, value) {
+        const meal = data.meals.find((m) => m.id === mealId);
+        const current = meal && this.mealOn(date, meal);
+        if (value && current && (current.total.invalid || !current.items.length)) fail('Refeição vazia ou com item inválido. Corrija antes de marcar.');
+        this.update((d) => {
+          const day = this.ensureDay(d, date);
+          const e = (day.meals[mealId] = day.meals[mealId] || { optionId: null, items: null, consumed: null });
+          if (!value) { e.consumed = null; return; }
+          // Fotografia: editar o plano depois não altera o que já foi registrado.
+          e.optionId = current.option.id;
+          e.consumed = U.clone({ mealName: meal.name, optionName: current.optionName, rows: current.rows, total: current.total, demo: !!meal.demo });
+        });
+      },
+      /** Totais do que foi marcado como consumido (inclui refeições já apagadas do plano). */
+      consumed(date) {
+        const list = Object.values(this.day(date).meals).filter((e) => e.consumed);
+        return { ...N.sum(list.map((e) => e.consumed.total)), count: list.length };
+      },
+      planned(date) { return N.sum(data.meals.map((m) => this.mealOn(date, m).total)); },
+      water: (day) => day.water.reduce((s, w) => s + w.ml, 0),
+      cardioMin: (day) => day.cardio.reduce((s, c) => s + c.minutes, 0),
+
+      /** Médias por semana (seg–dom), calculadas só sobre dias que têm registro. */
+      weekly() {
+        const weeks = {};
+        Object.keys(data.days).sort().forEach((date) => {
+          const day = data.days[date];
+          const w = (weeks[U.weekStart(date)] ||= { food: [], water: [], weight: [], cardio: 0, strength: 0 });
+          const c = this.consumed(date);
+          if (c.count) w.food.push(c);
+          if (day.water.length) w.water.push(this.water(day));
+          if (day.weight !== null) w.weight.push(day.weight);
+          w.cardio += this.cardioMin(day);
+          if (day.strength.length) w.strength += 1;
+        });
+        const avg = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
+        return Object.entries(weeks).reverse()
+          .map(([start, w]) => ({
+            start, foodDays: w.food.length,
+            kcal: avg(w.food.map((x) => x.kcal)), p: avg(w.food.map((x) => x.p)), c: avg(w.food.map((x) => x.c)), f: avg(w.food.map((x) => x.f)),
+            water: avg(w.water), weight: avg(w.weight), cardio: w.cardio, strength: w.strength,
+          }))
+          .filter((w) => w.foodDays || w.water !== null || w.weight !== null || w.cardio || w.strength);
+      },
+
+      hasDemo() {
+        return data.foods.some((f) => f.demo) || data.meals.some((m) => m.demo) ||
+          Object.values(data.days).some((d) => d.weightDemo || [...d.water, ...d.cardio, ...d.strength].some((x) => x.demo) || Object.values(d.meals).some((e) => e.consumed?.demo));
+      },
+      /** Remove só o que é demonstrativo; preserva o que o usuário criou ou editou. */
+      removeDemo() {
+        this.update((d) => {
+          d.meals = d.meals.filter((m) => !m.demo);
+          const used = new Set(d.meals.flatMap((m) => m.options.flatMap((o) => o.items.map((i) => i.foodId))));
+          Object.values(d.days).forEach((day) => Object.entries(day.meals).forEach(([id, e]) => {
+            if (d.meals.some((m) => m.id === id)) (e.items || []).forEach((i) => used.add(i.foodId));
+          }));
+          d.foods = d.foods.filter((f) => !f.demo || used.has(f.id));
+          Object.entries(d.days).forEach(([date, day]) => {
+            ['water', 'cardio', 'strength'].forEach((k) => (day[k] = day[k].filter((x) => !x.demo)));
+            if (day.weightDemo) { day.weight = null; delete day.weightDemo; }
+            Object.entries(day.meals).forEach(([id, e]) => {
+              if (e.consumed?.demo) e.consumed = null;
+              if (!d.meals.some((m) => m.id === id) && !e.consumed) delete day.meals[id];
+            });
+            if (!Object.keys(day.meals).length && !day.water.length && !day.cardio.length && !day.strength.length && day.weight === null) delete d.days[date];
+          });
+        });
+      },
+    };
+    return store;
+  }
+
+  MC.storage = { createStore, validate, META, userKey };
+})(typeof window !== 'undefined' ? window : globalThis);
