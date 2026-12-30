@@ -69,4 +69,12 @@
     render();
   }
   start();
+
+  // PWA: registra o service worker. Só em http(s) — abrindo o arquivo direto, o app segue como antes.
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' })
+        .catch((e) => console.warn('Service worker não registrado:', e));
+    });
+  }
 })();
