@@ -62,6 +62,51 @@
         <button class="sm danger" data-action="del" data-key="${key}" data-id="${U.esc(x.id)}" aria-label="Excluir">✕</button></div></li>`).join('') || '<li class="empty">Nada registrado nesta data.</li>'}</ul></section>`;
   }
 
+  const EMPTY = { sex: null, age: null, weight: null, height: null, activity: null };
+
+  function energyResults(data) {
+    const e = MC.nutrition.energy(data);
+    if (!e) return '<div class="info">Preencha os cinco campos para calcular. A fórmula vale para adultos (18 a 100 anos).</div>';
+    const box = (label, v) => `<div><div class="muted small">${label}</div><div class="num"><strong>${U.fmt(v)} kcal</strong></div></div>`;
+    return `<div class="pair three">${box('Taxa metabólica basal (TMB)', e.bmr)}${box('Gasto diário (GET)', e.daily)}${box('Gasto semanal (GET × 7)', e.weekly)}</div>`;
+  }
+
+  function energyCard() {
+    const e = MC.store.data.energy || EMPTY;
+    const show = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
+    const input = (key, label) => `<label class="field">${label}<input inputmode="decimal" data-input="energy" data-key="${key}" value="${show(e[key])}"></label>`;
+    const select = (key, label, options) => `<label class="field">${label}<select data-input="energy" data-key="${key}"><option value="">Selecione</option>${options
+      .map(([v, l]) => `<option value="${v}" ${e[key] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+    return `<section class="card stack" style="margin-top:12px"><h2>Gasto energético</h2>
+      <div class="form-grid">
+        ${select('sex', 'Sexo biológico', [['m', 'Masculino'], ['f', 'Feminino']])}
+        ${input('age', 'Idade (anos)')}${input('weight', 'Peso (kg)')}${input('height', 'Altura (cm)')}
+        <div class="wide">${select('activity', 'Nível de atividade física', MC.nutrition.ACTIVITY.map(([v, l]) => [v, `${l} (× ${show(v)})`]))}</div>
+      </div>
+      <div class="error" id="energy-error" role="alert"></div>
+      <div id="energy-results" aria-live="polite">${energyResults(e)}</div>
+      <div class="small muted">Estimativa pela fórmula de Harris-Benedict revisada (1984). Os dados são salvos automaticamente. O nível de atividade já considera os treinos, por isso o cardio registrado não é somado.</div></section>`;
+  }
+
+  /** Recalcula e salva a cada alteração, sem redesenhar a tela (mantém o cursor no campo). */
+  function onEnergyInput() {
+    const next = {}, errors = [];
+    const names = { age: 'Idade', weight: 'Peso', height: 'Altura' };
+    document.querySelectorAll('[data-input=energy]').forEach((el) => {
+      const key = el.dataset.key, raw = el.value.trim();
+      if (key === 'sex') next.sex = raw || null;
+      else if (key === 'activity') next.activity = raw ? Number(raw) : null;
+      else {
+        const n = U.num(raw), ok = MC.nutrition.within(key, n);
+        next[key] = ok ? n : null;
+        if (raw && !ok) errors.push(`${names[key]}: informe um valor entre ${MC.nutrition.LIMITS[key].join(' e ')}.`);
+      }
+    });
+    try { MC.store.update((d) => { d.energy = next; }); } catch (e) { errors.push('Não foi possível salvar: ' + e.message); }
+    document.getElementById('energy-error').textContent = errors.join(' ');
+    document.getElementById('energy-results').innerHTML = energyResults(next);
+  }
+
   MC.views.tracking = {
     title: 'Treino',
     addWater(ml) { ui.run(() => save('water', { id: U.uid('w'), ml, time: now() }), `+${ml} ml`); },
@@ -75,8 +120,9 @@
           (x) => `${U.esc(x.type)} · ${U.fmt(x.minutes)} min${x.km !== null ? ` · ${U.fmt(x.km, 2)} km` : ''}${x.kcal !== null ? ` · ≈ ${U.fmt(x.kcal)} kcal (estimado)` : ''}`, ui.progress(min, g.cardio))}
         ${section('strength', 'Musculação', `${trained} / ${U.fmt(g.strength)} dias de treino na semana`, day.strength,
           (x) => `${U.esc(x.exercise)} · ${U.fmt(x.sets)}×${U.fmt(x.reps)} · ${U.fmt(x.load, 2)} kg`, ui.progress(trained, g.strength))}
-      </div>`;
+      </div>${energyCard()}`;
     },
+    inputs: { energy: onEnergyInput },
     actions: {
       water: (el) => MC.views.tracking.addWater(Number(el.dataset.ml)),
       add: (el) => forms[el.dataset.key](),

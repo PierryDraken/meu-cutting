@@ -60,5 +60,19 @@
     return Math.max(step, Math.round(target / perUnit / step) * step);
   }
 
-  MC.nutrition = { KEYS, UNITS, normalize, unitLabel, zero, gramsPerUnit, units, isEstimated, calcItem, calcItems, sum, diff, equivalentQty };
+  /* ---------- Gasto energético: Harris-Benedict revisada (1984) ---------- */
+  const ACTIVITY = [[1.2, 'Sedentário'], [1.375, 'Levemente ativo'], [1.55, 'Moderadamente ativo'], [1.725, 'Muito ativo'], [1.9, 'Extremamente ativo']];
+  const LIMITS = { age: [18, 100], weight: [20, 400], height: [100, 250] };
+  const within = (k, v) => typeof v === 'number' && v >= LIMITS[k][0] && v <= LIMITS[k][1];
+  /** Retorna {bmr, daily, weekly} sem arredondar, ou null se faltar/for inválido algum dado. */
+  function energy(e) {
+    if (!e || !['m', 'f'].includes(e.sex) || !Object.keys(LIMITS).every((k) => within(k, e[k])) || !ACTIVITY.some(([f]) => f === e.activity)) return null;
+    const bmr = e.sex === 'm'
+      ? 88.362 + 13.397 * e.weight + 4.799 * e.height - 5.677 * e.age
+      : 447.593 + 9.247 * e.weight + 3.098 * e.height - 4.33 * e.age;
+    const daily = bmr * e.activity;
+    return { bmr, daily, weekly: daily * 7 };
+  }
+
+  MC.nutrition = { ACTIVITY, LIMITS, within, energy, KEYS, UNITS, normalize, unitLabel, zero, gramsPerUnit, units, isEstimated, calcItem, calcItems, sum, diff, equivalentQty };
 })(typeof window !== 'undefined' ? window : globalThis);

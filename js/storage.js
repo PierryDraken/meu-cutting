@@ -38,6 +38,12 @@
       opts.forEach((o) => { str(o.id, 'opção'); str(o.name, 'nome da opção'); items(o.items, 'item'); });
       str(m.defaultOptionId, 'opção padrão');
     });
+    // Opcional: backups anteriores à calculadora não têm este campo.
+    if (data.energy !== undefined) {
+      const e = obj(data.energy, 'gasto energético');
+      if (![null, 'm', 'f'].includes(e.sex)) fail('gasto energético: sexo inválido');
+      ['age', 'weight', 'height', 'activity'].forEach((k) => optNum(e[k], `gasto energético ${k}`));
+    }
     Object.entries(obj(data.days, 'histórico')).forEach(([date, d]) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) fail(`data inválida: ${date}`);
       obj(d, date);
@@ -150,6 +156,12 @@
       consumed(date) {
         const list = Object.values(this.day(date).meals).filter((e) => e.consumed);
         return { ...N.sum(list.map((e) => e.consumed.total)), count: list.length };
+      },
+      /** Planejado de cada dia (seg–dom) da semana da data, com as trocas de cada dia. */
+      plannedWeek(date) {
+        const start = U.weekStart(date);
+        const days = Array.from({ length: 7 }, (_, i) => { const d = U.addDays(start, i); return { date: d, ...this.planned(d) }; });
+        return { days, total: N.sum(days) };
       },
       planned(date) { return N.sum(data.meals.map((m) => this.mealOn(date, m).total)); },
       water: (day) => day.water.reduce((s, w) => s + w.ml, 0),

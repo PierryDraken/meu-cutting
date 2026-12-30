@@ -3,6 +3,28 @@
   const MC = window.MC;
   const { util: U, ui } = MC;
 
+  let period = 'day';
+
+  /** Planejado x gasto estimado, por dia ou por semana. */
+  function balance(date) {
+    const s = MC.store, week = period === 'week';
+    const w = week ? s.plannedWeek(date) : null;
+    const plan = week ? w.total : s.planned(date);
+    const e = MC.nutrition.energy(s.data.energy);
+    const spent = e ? (week ? e.weekly : e.daily) : null;
+    const gap = e ? Math.round(plan.kcal) - Math.round(spent) : 0;
+    const box = (label, value) => `<div><div class="muted small">${label}</div><div class="num"><strong>${value}</strong></div></div>`;
+    return `<div class="balance">
+      <div class="row" role="group" aria-label="Período">${[['day', 'Diário'], ['week', 'Semanal']].map(([k, l]) => `<button class="sm" aria-pressed="${period === k}" data-action="period" data-period="${k}">${l}</button>`).join('')}
+        ${week ? `<span class="small muted">Semana de ${U.fmtDate(w.days[0].date)} a ${U.fmtDate(w.days[6].date)}</span>` : ''}</div>
+      <div class="pair">${box(week ? 'Planejado para consumir na semana' : 'Planejado para consumir no dia', `${plan.estimated ? '≈ ' : ''}${U.fmt(plan.kcal)} kcal`)}
+        ${box(week ? 'Gasto estimado na semana' : 'Gasto estimado no dia', e ? `≈ ${U.fmt(spent)} kcal` : '—')}</div>
+      ${e ? `<div class="small muted">Planejado ${gap === 0 ? 'igual ao gasto estimado' : `${U.fmt(Math.abs(gap))} kcal ${gap < 0 ? 'abaixo' : 'acima'} do gasto estimado`}.</div>`
+        : '<div class="info">Para ver o gasto, preencha <strong>Gasto energético</strong> na <a href="#treino">aba Treino</a>.</div>'}
+      ${plan.invalid ? '<div class="error">Há item inválido na dieta: o total planejado está incompleto.</div>' : ''}
+    </div>`;
+  }
+
   MC.views.dashboard = {
     title: 'Resumo',
     render() {
@@ -29,7 +51,8 @@
         <section class="card"><div class="muted small">Calorias consumidas</div>
           <div><span class="big">${eaten.estimated ? '≈ ' : ''}${U.fmt(eaten.kcal)}</span> <span class="muted">/ ${U.fmt(g.kcal)} kcal${g.demo ? ' (meta demonstrativa)' : ''}</span></div>
           ${ui.progress(eaten.kcal, g.kcal)}
-          <div class="small muted" style="margin-top:6px">${left >= 0 ? `Restam ${U.fmt(left)} kcal` : `${U.fmt(-left)} kcal acima da meta`} · Planejado no dia: ${U.fmt(plan.kcal)} kcal · ${eaten.count} refeição(ões) marcada(s)</div></section>
+          <div class="small muted" style="margin-top:6px">${left >= 0 ? `Restam ${U.fmt(left)} kcal` : `${U.fmt(-left)} kcal acima da meta`} · Planejado no dia: ${U.fmt(plan.kcal)} kcal · ${eaten.count} refeição(ões) marcada(s)</div>
+          ${balance(date)}</section>
         <div class="grid three">${macro('Proteínas', 'p')}${macro('Carboidratos', 'c')}${macro('Gorduras', 'f')}</div>
         <section class="card"><header><h2>Refeições</h2><a href="#dieta" class="small">Editar dieta</a></header>
           <ul class="list">${planRows.concat(orphans).join('') || '<li class="empty">Nenhuma refeição cadastrada. Comece em Dieta.</li>'}</ul></section>
@@ -43,6 +66,7 @@
       </div>`;
     },
     actions: {
+      period: (el) => { period = el.dataset.period; MC.app.render(); },
       toggle: (el) => ui.run(() => MC.store.setConsumed(MC.state.date, el.dataset.id, !!el.dataset.on)),
       swap: (el) => { MC.views.swap.open(el.dataset.id); location.hash = 'trocas'; },
       water: (el) => MC.views.tracking.addWater(Number(el.dataset.ml)),

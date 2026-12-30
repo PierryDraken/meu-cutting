@@ -20,6 +20,13 @@ Só o código fica público; seus registros ficam no seu navegador.
 
 Atualizações: publique os arquivos novos e abra o app com internet. Ao criar, renomear ou remover arquivos, atualize a lista `FILES` e aumente `VERSION` em `sw.js`.
 
+## Gasto energético
+- **Treino → Gasto energético** (no fim da tela): sexo biológico, idade (18–100), peso, altura e nível de atividade. Recalcula e salva sozinho.
+- Fórmula de Harris-Benedict revisada (1984). `GET = TMB × fator` e `semana = GET × 7`.
+- **Resumo → Diário / Semanal:** calorias planejadas na dieta x gasto estimado. A semana vai de segunda a domingo e soma cada dia, com as trocas daquele dia.
+- Não há um plano fixo por dia da semana. Dias sem registro usam o plano atual.
+- O peso da calculadora é separado do histórico de peso em Evolução.
+
 ## Meus alimentos
 Em **Dieta → Meus alimentos**:
 - **+ Adicionar alimento:** nome, kcal, proteínas, carboidratos e gorduras por 100 g.

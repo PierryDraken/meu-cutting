@@ -95,5 +95,43 @@
     ok(!b.data.foods.some((f) => f.id === 'f1'));
   });
 
+  const person = { sex: 'm', age: 30, weight: 80, height: 175, activity: 1.2 };
+  test('Harris-Benedict masculina', () => eq(N.energy(person).bmr, 1829.637));
+  test('Harris-Benedict feminina', () => eq(N.energy({ sex: 'f', age: 30, weight: 60, height: 165, activity: 1.2 }).bmr, 1383.683));
+  test('os cinco fatores de atividade, diário e semanal', () => {
+    [1.2, 1.375, 1.55, 1.725, 1.9].forEach((activity) => {
+      const r = N.energy({ ...person, activity });
+      eq(r.daily, 1829.637 * activity); eq(r.weekly, 1829.637 * activity * 7);
+    });
+  });
+  test('dados incompletos ou fora do limite não são calculados', () => {
+    ok(N.energy(undefined) === null);
+    ok(N.energy({ ...person, sex: null }) === null);
+    ok(N.energy({ ...person, age: 12 }) === null);
+    ok(N.energy({ ...person, activity: 2 }) === null);
+  });
+  test('semana soma cada dia e respeita a troca de um dia', () => {
+    const s = fresh();
+    s.replace(MC.seed.demo('2026-01-01'));
+    s.update((d) => { d.days = {}; });
+    const base = s.planned('2026-03-02').kcal;
+    eq(s.plannedWeek('2026-03-04').total.kcal, base * 7);
+    const meal = s.data.meals[3];
+    s.update((d) => { s.ensureDay(d, '2026-03-05').meals[meal.id] = { optionId: meal.options[1].id, items: null, consumed: null }; });
+    const delta = s.planned('2026-03-05').kcal - base;
+    ok(Math.abs(delta) > 1);
+    eq(s.plannedWeek('2026-03-08').total.kcal, base * 7 + delta);
+    eq(s.plannedWeek('2026-03-09').total.kcal, base * 7);
+  });
+  test('gasto entra no backup; backup antigo continua válido', () => {
+    const a = fresh(), b = fresh();
+    const old = a.exportJSON();
+    a.update((d) => { d.energy = { ...person }; });
+    b.restore(a.exportJSON());
+    eq(b.data.energy.weight, 80);
+    b.restore(old);
+    ok(b.data.energy === undefined);
+  });
+
   root.MC_TEST_RESULTS = results;
 })(typeof window !== 'undefined' ? window : globalThis);
