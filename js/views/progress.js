@@ -40,15 +40,15 @@
           <div class="small muted">${weights.length ? `Último peso: ${U.fmt(s.data.days[weights[0]].weight, 1)} kg (${U.fmtDate(weights[0])})${g.weight ? `, ${U.fmt(Math.abs(s.data.days[weights[0]].weight - g.weight), 1)} kg de diferença para o alvo` : ''}` : 'Nenhum peso registrado.'}${today !== null ? ' · Peso de hoje já registrado.' : ''}</div></section>
         <section class="card"><header><h2>Calorias — últimos 14 dias</h2></header>${chart()}</section>
         <section class="card"><header><h2>Médias semanais</h2></header>
-          <div class="table-wrap"><table><thead><tr><th>Semana de</th><th>Dias c/ refeição</th><th>kcal</th><th>P (g)</th><th>C (g)</th><th>G (g)</th><th>Água (ml)</th><th>Cardio total (min)</th><th>Dias de musculação</th><th>Peso (kg)</th></tr></thead>
+          <div class="table-wrap"><table><thead><tr><th>Semana de</th><th>Dias c/ refeição</th><th>kcal</th><th>P (g)</th><th>C (g)</th><th>G (g)</th><th>Água (ml)</th><th>Cardio total (min)</th><th>Treinos de musculação</th><th>Peso (kg)</th></tr></thead>
           <tbody>${s.weekly().map((w) => `<tr><td>${U.fmtDate(w.start)}</td><td>${w.foodDays}</td><td>${cell(w.kcal)}</td><td>${cell(w.p)}</td><td>${cell(w.c)}</td><td>${cell(w.f)}</td><td>${cell(w.water)}</td><td>${U.fmt(w.cardio)}</td><td>${w.strength}</td><td>${cell(w.weight, 1)}</td></tr>`).join('') || '<tr><td colspan="10">Sem registros.</td></tr>'}</tbody></table></div>
           <div class="small muted">Cada média considera apenas os dias com aquele registro. Um dia com refeições não marcadas puxa a média para baixo.</div></section>
         <section class="card"><header><h2>Histórico (últimos 30 dias com registro)</h2></header>
-          <div class="table-wrap"><table><thead><tr><th>Data</th><th>kcal</th><th>P</th><th>C</th><th>G</th><th>Água</th><th>Cardio</th><th>Exerc.</th><th>Peso</th><th></th></tr></thead>
+          <div class="table-wrap"><table><thead><tr><th>Data</th><th>kcal</th><th>P</th><th>C</th><th>G</th><th>Água</th><th>Cardio</th><th>Treinos</th><th>Peso</th><th></th></tr></thead>
           <tbody>${dates.slice(0, 30).map((d) => {
             const x = s.data.days[d], c = s.consumed(d);
             return `<tr><td>${U.fmtDate(d, { weekday: 'short', day: '2-digit', month: '2-digit' })}</td>${['kcal', 'p', 'c', 'f'].map((k) => `<td>${c.count ? U.fmt(c[k]) : '—'}</td>`).join('')}
-              <td>${U.fmt(s.water(x))}</td><td>${U.fmt(s.cardioMin(x))}</td><td>${x.strength.length}</td><td>${cell(x.weight, 1)}</td><td><button class="sm" data-action="open" data-date="${d}">Abrir</button></td></tr>`;
+              <td>${U.fmt(s.water(x))}</td><td>${U.fmt(s.cardioMin(x))}</td><td>${s.sessions(x)}</td><td>${cell(x.weight, 1)}</td><td><button class="sm" data-action="open" data-date="${d}">Abrir</button></td></tr>`;
           }).join('') || '<tr><td colspan="10">Sem registros.</td></tr>'}</tbody></table></div></section>
       </div>`;
     },
@@ -73,7 +73,7 @@
         const f = (name, label) => ({ name, label, type: 'number', value: g[name], required: name !== 'weight' });
         ui.form({
           title: 'Metas',
-          fields: [f('kcal', 'Calorias (kcal)'), f('p', 'Proteínas (g)'), f('c', 'Carboidratos (g)'), f('f', 'Gorduras (g)'), f('water', 'Água (ml)'), f('cardio', 'Cardio (min/dia)'), f('strength', 'Musculação (dias/semana)'), f('weight', 'Peso-alvo (kg, opcional)')],
+          fields: [f('kcal', 'Calorias (kcal)'), f('p', 'Proteínas (g)'), f('c', 'Carboidratos (g)'), f('f', 'Gorduras (g)'), f('water', 'Água (ml)'), f('cardio', 'Cardio (min/dia)'), f('strength', 'Musculação (treinos/semana)'), f('weight', 'Peso-alvo (kg, opcional)')],
           onSubmit: (v) => MC.store.update((d) => { d.goals = { ...v, demo: false }; }),
         });
       },

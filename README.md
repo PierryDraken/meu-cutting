@@ -20,6 +20,12 @@ Só o código fica público; seus registros ficam no seu navegador.
 
 Atualizações: publique os arquivos novos e abra o app com internet. Ao criar, renomear ou remover arquivos, atualize a lista `FILES` e aumente `VERSION` em `sw.js`.
 
+## Musculação (diário de treinos)
+**Treino → Musculação → + Registrar treino:** nome, músculos trabalhados, data e observações (opcional).
+- Histórico por semana, do mais recente para o mais antigo; edite ou exclua quando quiser.
+- Cada registro conta como um treino na meta semanal.
+- Registros do formato anterior continuam salvos; os de um mesmo dia contam como um treino. Ao editar um deles, os exercícios vão para as observações.
+
 ## Gasto energético
 - **Treino → Gasto energético** (no fim da tela): sexo biológico, idade (18–100), peso, altura e nível de atividade. Recalcula e salva sozinho.
 - Fórmula de Harris-Benedict revisada (1984). `GET = TMB × fator` e `semana = GET × 7`.
@@ -67,7 +73,7 @@ Em **Dieta → Meus alimentos**:
 | Dieta → + refeição → + alimento → + opção | refeição com alternativas |
 | Trocas → Jantar → Um alimento → frango por patinho, mesmas calorias | 109 g; a batata-doce não muda |
 | Trocas → Trocar só neste dia → avance um dia | o outro dia segue o plano |
-| Treino → registrar cardio e musculação | aparecem no Resumo |
+| Treino → registrar cardio e um treino | aparecem no Resumo |
 | Evolução → Editar metas e Registrar peso | gráfico, médias e histórico atualizam |
 | Dados → Exportar → Apagar tudo → Restaurar | tudo volta |
 

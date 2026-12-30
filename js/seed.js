@@ -67,7 +67,7 @@
       });
       day.water.push({ id: U.uid('w'), ml: 1800 + ((n * 137) % 900), time: '18:00', demo: true });
       if (n % 2) day.cardio.push({ id: U.uid('c'), type: 'Caminhada', minutes: 30 + (n % 3) * 5, km: null, kcal: null, demo: true });
-      if (n % 7 === 1 || n % 7 === 3 || n % 7 === 5) day.strength.push({ id: U.uid('s'), exercise: 'Agachamento', sets: 3, reps: 10, load: 40, demo: true });
+      if (n % 7 === 1 || n % 7 === 3 || n % 7 === 5) day.strength.push({ id: U.uid('s'), name: 'Treino de pernas', muscles: 'Quadríceps e glúteos', notes: '', demo: true });
       if (n % 3 === 1) { day.weight = Math.round((80 + n * 0.09) * 10) / 10; day.weightDemo = true; }
       days[date] = day;
     }

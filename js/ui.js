@@ -20,7 +20,9 @@
       const wide = f.wide ? ' wide' : '';
       if (f.type === 'checkbox') return `<label class="check${wide}"><input type="checkbox" ${attrs} ${f.value ? 'checked' : ''}> ${esc(f.label)}</label>`;
       if (f.type === 'html') return `<div class="${wide.trim()}">${f.html}</div>`;
-      const control = f.type === 'select'
+      const control = f.type === 'textarea'
+        ? `<textarea ${attrs} rows="4" maxlength="2000">${esc(f.value ?? '')}</textarea>`
+        : f.type === 'select'
         ? `<select ${attrs}>${f.options.map(([v, l]) => `<option value="${esc(v)}" ${v === f.value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
         : `<input ${attrs} type="${f.type === 'number' || !f.type ? 'text' : f.type}" ${f.type === 'number' ? 'inputmode="decimal"' : 'maxlength="100"'} value="${esc(f.type === 'number' && typeof f.value === 'number' ? String(f.value).replace('.', ',') : f.value ?? '')}">`;
       return `<label class="field${wide}">${esc(f.label)}${control}</label>`;

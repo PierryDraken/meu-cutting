@@ -1,4 +1,4 @@
-/** Hidratação, cardio e musculação. */
+/** Hidratação, cardio e gasto energético. A musculação fica em gym.js. */
 (function () {
   const MC = window.MC;
   const { util: U, ui } = MC;
@@ -37,19 +37,6 @@
       onSubmit: (v) => {
         if (!(v.minutes > 0 && v.minutes <= 1440)) throw new Error('Informe uma duração entre 1 e 1440 minutos.');
         save('cardio', { id: x?.id || U.uid('c'), ...v });
-      },
-    }),
-    strength: (x) => ui.form({
-      title: 'Musculação',
-      fields: [
-        { name: 'exercise', label: 'Exercício', value: x?.exercise, required: true, wide: true },
-        { name: 'sets', label: 'Séries', type: 'number', value: x?.sets ?? 3, required: true },
-        { name: 'reps', label: 'Repetições', type: 'number', value: x?.reps ?? 10, required: true },
-        { name: 'load', label: 'Carga (kg, 0 = peso do corpo)', type: 'number', value: x?.load ?? 0, required: true, wide: true },
-      ],
-      onSubmit: (v) => {
-        if (!(v.sets > 0 && v.reps > 0)) throw new Error('Séries e repetições precisam ser maiores que zero.');
-        save('strength', { id: x?.id || U.uid('s'), ...v });
       },
     }),
   };
@@ -112,18 +99,17 @@
     addWater(ml) { ui.run(() => save('water', { id: U.uid('w'), ml, time: now() }), `+${ml} ml`); },
     render() {
       const s = MC.store, day = s.day(MC.state.date), g = s.data.goals, total = s.water(day), min = s.cardioMin(day);
-      const trained = Object.entries(s.data.days).filter(([d, x]) => U.weekStart(d) === U.weekStart(MC.state.date) && x.strength.length).length;
       return `<div class="head"><h1>Acompanhamento</h1>${ui.dateBar()}</div><div class="grid three">
         ${section('water', 'Hidratação', `${U.fmt(total)} / ${U.fmt(g.water)} ml`, day.water, (x) => `${U.fmt(x.ml)} ml <span class="muted small">${U.esc(x.time)}</span>`,
           `${ui.progress(total, g.water)}<div class="row" style="margin-top:8px">${[200, 300, 500].map((n) => `<button class="sm" data-action="water" data-ml="${n}">+${n}</button>`).join('')}</div>`)}
         ${section('cardio', 'Cardio', `${U.fmt(min)} / ${U.fmt(g.cardio)} min`, day.cardio,
           (x) => `${U.esc(x.type)} · ${U.fmt(x.minutes)} min${x.km !== null ? ` · ${U.fmt(x.km, 2)} km` : ''}${x.kcal !== null ? ` · ≈ ${U.fmt(x.kcal)} kcal (estimado)` : ''}`, ui.progress(min, g.cardio))}
-        ${section('strength', 'Musculação', `${trained} / ${U.fmt(g.strength)} dias de treino na semana`, day.strength,
-          (x) => `${U.esc(x.exercise)} · ${U.fmt(x.sets)}×${U.fmt(x.reps)} · ${U.fmt(x.load, 2)} kg`, ui.progress(trained, g.strength))}
+        ${MC.gym.card(MC.state.date, g.strength)}
       </div>${energyCard()}`;
     },
     inputs: { energy: onEnergyInput },
     actions: {
+      ...MC.gym.actions,
       water: (el) => MC.views.tracking.addWater(Number(el.dataset.ml)),
       add: (el) => forms[el.dataset.key](),
       edit: (el) => forms[el.dataset.key](find(el.dataset.key, el.dataset.id)),

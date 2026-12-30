@@ -79,7 +79,14 @@
       });
       arr(d.water, date).forEach((w) => { str(w.id, date); num(w.ml, 'água'); str(w.time, date); });
       arr(d.cardio, date).forEach((c) => { str(c.id, date); str(c.type, date); num(c.minutes, 'minutos'); optNum(c.km, 'km'); optNum(c.kcal, 'kcal do cardio'); });
-      arr(d.strength, date).forEach((s) => { str(s.id, date); str(s.exercise, date); num(s.sets, 'séries'); num(s.reps, 'repetições'); num(s.load, 'carga'); });
+      arr(d.strength, date).forEach((s) => {
+        str(s.id, date);
+        // Diário (name) ou formato anterior (exercise), ambos aceitos.
+        if (s.name !== undefined) {
+          str(s.name, 'nome do treino'); str(s.muscles, 'músculos');
+          if (typeof s.notes !== 'string' || s.notes.length > 2000) fail(`${date}: observações inválidas`);
+        } else { str(s.exercise, date); num(s.sets, 'séries'); num(s.reps, 'repetições'); num(s.load, 'carga'); }
+      });
       optNum(d.weight, 'peso');
     });
     return data;
@@ -202,6 +209,12 @@
       water: (day) => day.water.reduce((s, w) => s + w.ml, 0),
       cardioMin: (day) => day.cardio.reduce((s, c) => s + c.minutes, 0),
 
+      /** Treinos do dia: cada sessão conta 1; exercícios do formato anterior contam 1 por dia. */
+      sessions: (day) => day.strength.filter((x) => x.name !== undefined).length + (day.strength.some((x) => x.name === undefined) ? 1 : 0),
+      weekSessions(date) {
+        const start = U.weekStart(date);
+        return Array.from({ length: 7 }, (_, i) => this.sessions(this.day(U.addDays(start, i)))).reduce((a, b) => a + b, 0);
+      },
       /** Médias por semana (seg–dom), calculadas só sobre dias que têm registro. */
       weekly() {
         const weeks = {};
@@ -213,7 +226,7 @@
           if (day.water.length) w.water.push(this.water(day));
           if (day.weight !== null) w.weight.push(day.weight);
           w.cardio += this.cardioMin(day);
-          if (day.strength.length) w.strength += 1;
+          w.strength += this.sessions(day);
         });
         const avg = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
         return Object.entries(weeks).reverse()

@@ -220,5 +220,26 @@
     ok(b.data.profile === undefined && b.data.adherence === undefined);
   });
 
+  test('treinos: cada sessão conta 1; formato anterior conta 1 por dia', () => {
+    const s = fresh();
+    s.replace(MC.seed.empty());
+    const old = (id) => ({ id, exercise: 'Supino', sets: 3, reps: 10, load: 40 });
+    const log = (id) => ({ id, name: 'Pull Day', muscles: 'Costas', notes: '' });
+    s.update((d) => {
+      s.ensureDay(d, '2026-03-02').strength.push(old('a'), old('b'), old('c'));
+      s.ensureDay(d, '2026-03-04').strength.push(log('d'), log('e'));
+      s.ensureDay(d, '2026-03-09').strength.push(log('f'));
+    });
+    eq(s.weekSessions('2026-03-05'), 3);
+    eq(s.weekSessions('2026-03-09'), 1);
+    eq(s.weekly()[1].strength, 3);
+  });
+  test('backup com formato antigo e novo de treino é aceito', () => {
+    const a = fresh(), b = fresh();
+    a.update((d) => { a.ensureDay(d, today).strength.push({ id: 'o', exercise: 'Remada', sets: 3, reps: 8, load: 30 }, { id: 'n', name: 'Push', muscles: 'Peito', notes: 'x'.repeat(900) }); });
+    b.restore(a.exportJSON());
+    ok(JSON.stringify(a.data) === JSON.stringify(b.data));
+  });
+
   root.MC_TEST_RESULTS = results;
 })(typeof window !== 'undefined' ? window : globalThis);

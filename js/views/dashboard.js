@@ -122,7 +122,7 @@
             <div class="row" style="margin-top:10px">${[200, 300, 500].map((n) => `<button data-action="water" data-ml="${n}">+${n} ml</button>`).join('')}</div></section>
           <section class="card"><header><h2>Cardio e musculação</h2><a href="#treino" class="small">Registrar</a></header>
             <div class="num">${U.fmt(cardio)} / ${U.fmt(g.cardio)} min de cardio</div>${ui.progress(cardio, g.cardio)}
-            <div class="small muted" style="margin-top:8px">${day.strength.length} exercício(s) de musculação. As calorias de cardio não são descontadas da dieta.</div></section>
+            <div class="small muted" style="margin-top:8px">${s.sessions(day)} treino(s) de musculação${day.strength.some((x) => x.name) ? ': ' + day.strength.filter((x) => x.name).map((x) => U.esc(x.name)).join(', ') : ''}. As calorias de cardio não são descontadas da dieta.</div></section>
         </div>
       </div>`;
     },
