@@ -31,6 +31,7 @@
         ${line('Proteínas / carboidratos / gorduras registrados', r.macros ? `${U.fmt(r.macros.p)} / ${U.fmt(r.macros.c)} / ${U.fmt(r.macros.f)} g` : '—', 'macros')}
         ${line('Refeições registradas', r.meals, 'meals')}
         ${line('Refeições livres cadastradas', `${r.free}${r.free ? ` (${U.fmt(r.freeKcal)} kcal)` : ''}`, 'free')}</ul>
+      ${r.substitutions.length ? `<div class="small"><strong>Substituições:</strong> ${r.substitutions.map((x) => `${U.fmtDate(x.date)} ${U.esc(x.replaces.mealName)} → ${U.esc(x.name)}`).join('; ')}</div>` : ''}
       ${incomplete ? `<div class="info"><strong>Dados incompletos:</strong> ${b ? b.days : 0} de 7 dias com todas as refeições registradas (${r.registeredDays} com algum registro). A dieta planejada não é contada como consumida.</div>` : ''}
       ${r.planned === null ? '<div class="small muted">O planejado desta semana não foi guardado na época (anterior ao relatório).</div>' : ''}
       ${r.free ? '<div class="small muted">Refeições livres entram nas calorias, mas não têm proteínas, carboidratos e gorduras.</div>' : ''}`);

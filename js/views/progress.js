@@ -31,7 +31,7 @@
       const last = weights[weights.length - 1];
       const dates = [...new Set([...Object.keys(s.data.days), ...byDate.keys()])].sort().reverse().filter((d) => {
         const x = s.day(d);
-        return s.consumed(d).count || x.water.length || x.cardio.length || x.strength.length || byDate.has(d);
+        return s.intake(d).count || x.water.length || x.cardio.length || x.strength.length || byDate.has(d);
       });
       const demoDays = dates.some((d) => Object.values(s.day(d).meals).some((e) => e.consumed?.demo));
       const today = byDate.get(U.iso()) ?? null;
@@ -48,7 +48,7 @@
         <section class="card"><header><h2>Histórico (últimos 30 dias com registro)</h2></header>
           <div class="table-wrap"><table><thead><tr><th>Data</th><th>kcal</th><th>P</th><th>C</th><th>G</th><th>Água</th><th>Cardio</th><th>Treinos</th><th>Peso</th><th></th></tr></thead>
           <tbody>${dates.slice(0, 30).map((d) => {
-            const x = s.day(d), c = s.consumed(d);
+            const x = s.day(d), c = s.intake(d);
             return `<tr><td>${U.fmtDate(d, { weekday: 'short', day: '2-digit', month: '2-digit' })}</td>${['kcal', 'p', 'c', 'f'].map((k) => `<td>${c.count ? U.fmt(c[k]) : '—'}</td>`).join('')}
               <td>${U.fmt(s.water(x))}</td><td>${U.fmt(s.cardioMin(x))}</td><td>${s.sessions(x)}</td><td>${cell(byDate.get(d) ?? null, 1)}</td><td><button class="sm" data-action="open" data-date="${d}">Abrir</button></td></tr>`;
           }).join('') || '<tr><td colspan="10">Sem registros.</td></tr>'}</tbody></table></div></section>

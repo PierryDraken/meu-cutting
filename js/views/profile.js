@@ -69,6 +69,7 @@
           <li><div>Refeições livres acima do limite: ${w.extra} × ${A.RULES.extraFree}</div><strong class="num">− ${w.penaltyFree}</strong></li>
           <li><div>Adesão (entre 0 e 100)</div><strong class="num">${w.score}%</strong></li></ul>`}
       <div class="small muted">• Refeição livre dentro do limite não tira pontos: ela cobre uma refeição não marcada do mesmo dia e suas calorias não contam contra a meta. Acima do limite, perde pontos e as calorias contam.<br>
+      • Refeição livre que substitui uma planejada conta como cumprida (e entra no limite semanal como as outras).<br>
       • Meta (margem de 5%): para perder peso, conta ficar acima; para ganhar massa, ficar abaixo; para manter, os dois.<br>
       • As refeições de hoje só contam como não cumpridas depois que o dia termina.</div></section>`;
   }
@@ -84,8 +85,8 @@
         ${notes ? `<div class="small muted">${notes}</div>` : ''}
         <ul class="list">${d.meals.map((m) => {
           // Só dá para marcar refeições que ainda existem no plano.
-          const can = d.date <= today && data.week[U.weekday(d.date)].some((x) => x.id === m.id);
-          return `<li><div class="small">${U.esc(m.time)} · ${U.esc(m.name)} <span class="tag ${STATE[m.state][1]}">${STATE[m.state][0]}</span></div>
+          const can = !m.replacedBy && d.date <= today && data.week[U.weekday(d.date)].some((x) => x.id === m.id);
+          return `<li><div class="small">${U.esc(m.time)} · ${U.esc(m.name)} <span class="tag ${STATE[m.state][1]}">${STATE[m.state][0]}</span>${m.replacedBy ? ` <span class="tag mine">livre: ${U.esc(m.replacedBy)}</span>` : ''}</div>
             ${can ? `<button class="sm" data-action="mark" data-date="${d.date}" data-id="${U.esc(m.id)}" data-on="${m.state === 'done' ? '' : '1'}">${m.state === 'done' ? 'Desfazer' : 'Comi'}</button>` : ''}</li>`;
         }).join('') || '<li class="empty">Nada a acompanhar neste dia.</li>'}</ul></details>`;
     }).join('')}</section>`;

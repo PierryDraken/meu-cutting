@@ -131,6 +131,31 @@
       arr(data.freeMeals, 'refeições livres').forEach((x) => {
         obj(x, 'refeição livre'); str(x.id, 'refeição livre'); str(x.name, 'nome da refeição livre'); num(x.kcal, 'calorias da refeição livre');
         if (typeof x.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) fail('refeição livre: data inválida');
+        if (x.notes !== undefined && (typeof x.notes !== 'string' || x.notes.length > 500)) fail('refeição livre: observação inválida');
+        if (x.replaces !== undefined) { const r = obj(x.replaces, 'substituição'); str(r.mealId, 'substituição'); str(r.mealName, 'substituição'); num(r.kcal, 'calorias substituídas'); }
+      });
+    }
+    // Opcionais: mascote e fases.
+    const day = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    if (data.pet !== undefined) {
+      const p = obj(data.pet, 'pet');
+      if (typeof p.name !== 'string' || p.name.length > 30) fail('pet: nome inválido');
+      num(p.best, 'recorde do pet');
+      arr(p.unlocked, 'recompensas').forEach((n) => num(n, 'recompensa'));
+    }
+    if (data.phases !== undefined) {
+      arr(data.phases, 'fases').forEach((f) => {
+        obj(f, 'fase'); str(f.id, 'fase'); str(f.name, 'nome da fase');
+        if (!['cutting', 'bulking', 'maintain'].includes(f.type)) fail('fase: tipo inválido');
+        if (!day(f.start) || !day(f.end) || f.end < f.start) fail('fase: datas inválidas');
+        if (f.closedAt !== null && !day(f.closedAt)) fail('fase: data de encerramento inválida');
+        optNum(f.startWeight, 'peso inicial da fase'); optNum(f.goalWeight, 'peso-meta');
+        if (typeof f.objective !== 'string' || typeof f.notes !== 'string') fail('fase: texto inválido');
+        if (f.closedAt !== null) {
+          const r = obj(f.report, 'relatório da fase');
+          arr(r.points, 'relatório da fase'); arr(r.weeks, 'relatório da fase');
+          ['food', 'activity', 'energy', 'weight'].forEach((k) => obj(r[k], 'relatório da fase'));
+        }
       });
     }
     // Opcional: backups anteriores à calculadora não têm este campo.
@@ -255,6 +280,11 @@
         MC.adherence.snapshot(next, today);
         if (JSON.stringify(next) !== JSON.stringify(data)) this.update((d) => { d.adherence = next.adherence; });
       },
+      /** Guarda recorde e recompensas novas do mascote. */
+      syncPet(today = U.iso()) {
+        const probe = { ...data, pet: data.pet && U.clone(data.pet) };
+        if (MC.pet.sync(probe, today)) this.update((d) => { d.pet = probe.pet; });
+      },
       /** Atualiza o registro dos relatórios (virada de dia ou de semana). Só grava se algo mudou. */
       syncReports(today = U.iso()) {
         const before = JSON.stringify(data.reports);
@@ -308,6 +338,7 @@
         return { option, items: list, ...N.calcItems(list, data.foods), optionName: e.label || (e.items ? `${option.name} (com troca)` : option.name), consumed: false, changed };
       },
       setConsumed(date, mealId, value) {
+        if (value && MC.adherence.replacements(data, date)[mealId]) fail('Esta refeição foi substituída por uma refeição livre. Desfaça a substituição antes.');
         const meal = this.mealsFor(date).find((m) => m.id === mealId);
         const current = meal && this.mealOn(date, meal);
         if (value && current && (current.total.invalid || !current.items.length)) fail('Refeição vazia ou com item inválido. Corrija antes de marcar.');
@@ -320,10 +351,26 @@
           e.consumed = U.clone({ mealName: meal.name, optionName: current.optionName, rows: current.rows, total: current.total, demo: !!meal.demo });
         });
       },
-      /** Totais do que foi marcado como consumido (inclui refeições já apagadas do plano). */
+      /** Totais das refeições marcadas como consumidas (inclui as já apagadas do plano).
+       *  Refeição substituída por uma livre não entra. */
       consumed(date) {
-        const list = Object.values(this.day(date).meals).filter((e) => e.consumed);
+        const replaced = MC.adherence.replacements(data, date);
+        const list = Object.entries(this.day(date).meals).filter(([id, e]) => e.consumed && !replaced[id]).map(([, e]) => e);
         return { ...N.sum(list.map((e) => e.consumed.total)), count: list.length };
+      },
+      freeOn(date) { return (data.freeMeals || []).filter((x) => x.date === date); },
+      /** Consumo real do dia: refeições marcadas + refeições livres (estas só têm calorias). */
+      intake(date) {
+        const eaten = this.consumed(date), free = this.freeOn(date);
+        return { ...eaten, kcal: eaten.kcal + free.reduce((s, x) => s + x.kcal, 0), count: eaten.count + free.length, free: free.length };
+      },
+      saveFree(entry) {
+        this.update((d) => {
+          const list = (d.freeMeals = d.freeMeals || []);
+          if (entry.replaces && list.some((x) => x.id !== entry.id && x.date === entry.date && x.replaces?.mealId === entry.replaces.mealId)) fail('Essa refeição já foi substituída nesse dia.');
+          const i = list.findIndex((x) => x.id === entry.id);
+          if (i < 0) list.push(entry); else list[i] = entry;
+        });
       },
       /** Planejado de cada dia (seg–dom) da semana da data, com as trocas de cada dia. */
       plannedWeek(date) {
@@ -373,10 +420,11 @@
       weekly() {
         const weeks = {};
         const blank = () => ({ food: [], water: [], weight: [], cardio: 0, strength: 0 });
-        Object.keys(data.days).sort().forEach((date) => {
-          const day = data.days[date];
+        const dates = new Set([...Object.keys(data.days), ...(data.freeMeals || []).map((x) => x.date)]);
+        [...dates].sort().forEach((date) => {
+          const day = this.day(date);
           const w = (weeks[U.weekStart(date)] ||= blank());
-          const c = this.consumed(date);
+          const c = this.intake(date);
           if (c.count) w.food.push(c);
           if (day.water.length) w.water.push(this.water(day));
           w.cardio += this.cardioMin(day);

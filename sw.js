@@ -4,7 +4,7 @@
  *  Os seus dados ficam no LocalStorage e não passam por aqui.
  *  Ao criar, renomear ou remover um arquivo do app, atualize FILES e aumente VERSION. */
 const PREFIX = 'meucutting-';
-const VERSION = `${PREFIX}v9`;
+const VERSION = `${PREFIX}v10`;
 const TIMEOUT = 4000;
 // Caminhos relativos a este arquivo: funcionam em /meu-cutting/ ou em qualquer pasta.
 const FILES = [
@@ -19,7 +19,13 @@ const FILES = [
   'js/seed.js',
   'js/storage.js',
   'js/report.js',
+  'js/pet.js',
+  'js/phases.js',
+  'js/theme.js',
   'js/ui.js',
+  'js/views/free.js',
+  'js/views/mascot.js',
+  'js/views/pet.js',
   'js/views/dashboard.js',
   'js/views/foods.js',
   'js/views/picker.js',
@@ -32,6 +38,7 @@ const FILES = [
   'js/views/weight.js',
   'js/views/report.js',
   'js/views/progress.js',
+  'js/views/phases.js',
   'js/views/profile.js',
   'js/views/data.js',
   'js/app.js',

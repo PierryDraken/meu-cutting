@@ -112,6 +112,25 @@ Em **Evolução → Relatório Semanal** (ou pelos botões no Resumo), com a lis
 - Semanas anteriores a esta versão não têm plano nem gasto guardados, e o relatório informa isso. Na semana da atualização, os dias já passados usam o plano do momento da atualização.
 - A aderência é a mesma do Meu Perfil.
 
+## Refeição livre no lugar de uma planejada
+No Resumo, toque em **Livre** na refeição, ou em **+ Adicionar refeição livre** e escolha "Substituir uma refeição planejada".
+- A refeição planejada continua na dieta, não conta como consumida e conta como cumprida na adesão. As calorias da livre entram no consumo.
+- Substituições também contam no limite semanal de refeições livres do perfil; a penalidade existente só vale para o que passar do limite.
+- **Desfazer** restaura a refeição planejada e mantém a livre como avulsa. Para apagá-la, use ✕.
+
+## Mascote (aba Pet)
+- O dia vale com 80% de adesão ou mais (a mesma conta do Meu Perfil, aplicada ao dia) e é contado depois que termina. Precisa de perfil criado.
+- Dia sem refeição a avaliar não soma nem interrompe.
+- Recorde e recompensas (7, 15, 30, 60 e 100 dias seguidos) não diminuem.
+
+## Minhas Fases
+- Uma fase por período; datas sobrepostas são recusadas. A duração inclui o primeiro e o último dia.
+- A fase encerra sozinha depois do término planejado, e o relatório é guardado. Se você registrar algo depois, use **Atualizar com registros feitos depois**.
+- Planejado e gasto só existem a partir da semana em que o Relatório Semanal passou a guardá-los.
+
+## Cores das abas
+`js/theme.js` calcula um azul por aba a partir da quantidade de abas em `ROUTES` (`js/app.js`). Para criar uma aba, basta incluí-la em `ROUTES`: os tons são redistribuídos sozinhos. No celular a barra tem 5 colunas; com mais de 10 abas, ajuste `.nav` no CSS.
+
 ## Dados demonstrativos
 Marcados com **DEMO**. Nutrientes da TACO 4ª ed. (NEPA/UNICAMP), conferidos em reproduções online (tabelatacoonline.com.br; batata-doce em solufition.com.br). Pesos de medidas caseiras são estimativas. Metas e histórico são fictícios e não são recomendação nutricional.
 
@@ -124,6 +143,9 @@ js/nutrition.js   cálculos (funções puras)
 js/seed.js        dados demonstrativos
 js/storage.js     LocalStorage, validação, backup
 js/report.js      médias de peso e relatório semanal
+js/pet.js         sequência e recompensas do mascote
+js/phases.js      fases e relatório final
+js/theme.js       um azul por aba
 js/ui.js          formulários e componentes
 js/views/*.js     uma tela por arquivo (foods.js = Meus alimentos)
 js/app.js         navegação, eventos e registro do service worker

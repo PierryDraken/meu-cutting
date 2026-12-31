@@ -9,6 +9,8 @@
     trocas: ['swap', 'M4 8h14l-4-4M20 16H6l4 4'],
     treino: ['tracking', 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12'],
     evolucao: ['progress', 'M4 4v16h16M7 15l4-5 3 3 5-7'],
+    fases: ['phases', 'M5 21V4M5 4h11l-2 4 2 4H5'],
+    pet: ['pet', 'M9 5L7 2 6 7M15 5l2-3 1 5M5 13a7 8 0 0114 0 7 7 0 01-14 0zM9.5 11.5v.1M14.5 11.5v.1M10 15q2 2 4 0'],
     perfil: ['profile', 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6'],
     dados: ['data', 'M12 3v12M7 10l5 5 5-5M5 21h14'],
   };
@@ -20,9 +22,14 @@
     const changed = view !== MC.views[ROUTES[route][0]];
     view = MC.views[ROUTES[route][0]];
     const y = window.scrollY;
-    try { MC.store.syncAdherence(); MC.store.syncReports(); } catch (e) { console.warn('Adesão ou relatório não salvos:', e); }
+    // Cada passo é independente: uma falha não impede os outros nem a tela.
+    [() => MC.store.syncAdherence(), () => MC.store.syncReports(), () => MC.phases.sync(MC.store), () => MC.store.syncPet()]
+      .forEach((sync) => { try { sync(); } catch (e) { console.warn('Não foi possível atualizar:', e); } });
+    // Um azul por aba, calculado pela quantidade de abas.
+    const colors = MC.theme.palette(Object.keys(ROUTES).length);
+    MC.theme.apply(colors[Object.keys(ROUTES).indexOf(route)]);
     document.getElementById('nav').innerHTML = `<div class="brand">Meu <span>Cutting</span></div>${Object.entries(ROUTES)
-      .map(([r, [name, d]]) => `<a href="#${r}" ${r === route ? 'aria-current="page"' : ''}>${icon(d)}<span>${MC.views[name].title}</span></a>`).join('')}`;
+      .map(([r, [name, d]], i) => `<a href="#${r}" style="--tab:${colors[i].ink}" ${r === route ? 'aria-current="page"' : ''}>${icon(d)}<span>${MC.views[name].title}</span></a>`).join('')}`;
     document.getElementById('banner').innerHTML = MC.store.hasDemo()
       ? '<div class="notice"><strong>Modo demonstração:</strong> itens marcados como DEMO e as metas iniciais são exemplos, não uma dieta recomendada. <a href="#dados">Gerenciar</a></div>'
       : MC.store.data.goals.demo ? '<div class="notice">As metas atuais são <strong>ilustrativas</strong>. <a href="#evolucao">Defina as suas</a></div>' : '';

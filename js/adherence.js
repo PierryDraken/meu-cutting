@@ -1,7 +1,8 @@
 /** Adesão semanal à dieta — regras puras (sem tela).
  *
  *  ADESÃO = % de refeições cumpridas − 5 por dia fora da meta calórica − 10 por refeição livre acima do limite
- *  (sempre entre 0 e 100).
+ *  (sempre entre 0 e 100). A mesma conta vale para a semana e para um único dia (usado pelo pet).
+ *  Uma refeição livre que SUBSTITUI uma refeição planejada conta como refeição cumprida.
  *
  *  O que valia em cada dia (refeições planejadas e meta) e em cada semana (limite e objetivo)
  *  fica guardado em data.adherence, para mudanças futuras não reescreverem o passado. */
@@ -14,6 +15,19 @@
   const planNow = (data, date) => [...(data.week ? data.week[U.weekday(date)] : data.meals)].sort((a, b) => a.time.localeCompare(b.time)).map((m) => ({ id: m.id, name: m.name, time: m.time }));
   const dayNow = (data, date) => ({ meals: planNow(data, date), kcalGoal: data.goals.demo ? null : data.goals.kcal });
   const weekNow = (data) => ({ limit: data.profile.freeLimit, goal: data.profile.goal });
+
+  /** Substituições da data: {id da refeição planejada: refeição livre}. */
+  function replacements(data, date) {
+    const out = {};
+    (data.freeMeals || []).forEach((x) => { if (x.date === date && x.replaces) out[x.replaces.mealId] = x; });
+    return out;
+  }
+
+  /** A fórmula da adesão. null quando não há refeição a avaliar. */
+  function score(done, missed, offDays, extra) {
+    if (!(done + missed)) return null;
+    return Math.max(0, Math.min(100, Math.round((done / (done + missed)) * 100) - offDays * RULES.offDay - extra * RULES.extraFree));
+  }
 
   /** Atualiza as "fotografias". Dias e semanas passados só são preenchidos se faltarem. */
   function snapshot(data, today) {
@@ -46,19 +60,23 @@
       const future = date > today;
       const snap = data.adherence?.days[date];
       const records = data.days[date]?.meals || {};
-      const eaten = Object.values(records).filter((e) => e.consumed);
+      const replaced = replacements(data, date);
+      // A refeição substituída não conta como consumida: quem entra nas calorias é a livre.
+      const eaten = Object.entries(records).filter(([id, e]) => e.consumed && !replaced[id]).map(([, e]) => e);
       const consumed = eaten.reduce((s, e) => s + e.consumed.total.kcal, 0);
       const freeHere = free.filter((x) => x.date === date).length;
       // Cada refeição livre dentro do limite cobre uma refeição não marcada do mesmo dia.
-      let cover = allowed.filter((x) => x.date === date).length;
       const list = date < since ? [] : (snap?.meals || planNow(data, date));
+      const substitutes = new Set(list.map((m) => replaced[m.id]?.id).filter(Boolean));
+      let cover = allowed.filter((x) => x.date === date && !substitutes.has(x.id)).length;
       const meals = list.map((m) => {
         let state;
-        if (records[m.id]?.consumed) state = 'done';
+        if (replaced[m.id]) state = future ? 'future' : 'done';
+        else if (records[m.id]?.consumed) state = 'done';
         else if (future) state = 'future';
         else if (cover > 0) { cover--; state = 'covered'; }
         else state = date === today ? 'pending' : 'missed';
-        return { ...m, state };
+        return { ...m, state, ...(replaced[m.id] ? { replacedBy: replaced[m.id].name } : {}) };
       });
       const count = (s) => meals.filter((m) => m.state === s).length;
       if (counted) ['done', 'missed', 'pending', 'covered'].forEach((s) => (total[s] += count(s)));
@@ -76,16 +94,17 @@
         total.intake += actual; total.target += goal; total.targetDays++;
       }
       const status = date < since ? 'off' : future ? 'future' : count('missed') || count('pending') ? 'pending' : meals.length ? 'complete' : 'empty';
-      return { date, meals, status, off, goal, actual, free: freeHere };
+      const daily = counted ? score(count('done'), count('missed') + count('pending'), off ? 1 : 0, extra.filter((x) => x.date === date).length) : null;
+      return { date, meals, status, off, goal, actual, free: freeHere, score: daily };
     });
 
     const base = total.done + total.missed;
     const mealScore = base ? Math.round((total.done / base) * 100) : null;
     const penaltyGoal = total.offDays * RULES.offDay;
     const penaltyFree = extra.length * RULES.extraFree;
-    const score = mealScore === null ? null : Math.max(0, Math.min(100, mealScore - penaltyGoal - penaltyFree));
-    return { start, end, days, ...total, free: free.length, limit: config.limit, goal: config.goal, extra: extra.length, mealScore, penaltyGoal, penaltyFree, score };
+    const final = score(total.done, total.missed, total.offDays, extra.length);
+    return { start, end, days, ...total, free: free.length, limit: config.limit, goal: config.goal, extra: extra.length, mealScore, penaltyGoal, penaltyFree, score: final };
   }
 
-  MC.adherence = { RULES, GOALS, snapshot, weeks, evaluateWeek };
+  MC.adherence = { RULES, GOALS, snapshot, weeks, evaluateWeek, replacements, score };
 })(typeof window !== 'undefined' ? window : globalThis);

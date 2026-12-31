@@ -443,5 +443,126 @@
     eq(b.data.weights.length, n);
   });
 
+  /* ---------- Substituição, pet, fases e cores ---------- */
+  {
+  const P = MC.pet, F = MC.phases, U = MC.util;
+  /** Semana de 02/03/2026 (segunda), perfil desde esse dia, 4 refeições por dia, nada registrado. */
+  const clean = () => {
+    const s = fresh();
+    s.update((d) => { d.days = {}; d.freeMeals = []; d.weights = []; d.profile = { name: 'T', goal: 'lose', freeLimit: 2, since: '2026-03-02' }; d.goals.demo = true; });
+    return s;
+  };
+  const eat = (s, date, n) => s.mealsFor(date).slice(0, n).forEach((m) => s.setConsumed(date, m.id, true));
+  const swap = (s, date, i, kcal = 850, id = `s${date}${i}`) => {
+    const m = s.mealsFor(date)[i];
+    s.saveFree({ id, name: 'Hambúrguer', date, kcal, replaces: { mealId: m.id, mealName: m.name, kcal: s.mealOn(date, m).total.kcal } });
+    return m;
+  };
+  const dayOf = (s, date, today = '2026-03-09') => A.evaluateWeek(s.data, U.weekStart(date), today).days[U.weekday(date)];
+
+  test('substituição: a livre conta como cumprida e como consumo; a planejada não', () => {
+    const s = clean(), d = '2026-03-02';
+    eat(s, d, 4);
+    const all = s.consumed(d).kcal;
+    const meal = swap(s, d, 3);
+    const planned = s.data.days[d].meals[meal.id].consumed.total.kcal;
+    eq(s.consumed(d).kcal, all - planned);
+    eq(s.intake(d).kcal, all - planned + 850);
+    eq(s.intake(d).count, 4);
+    eq(dayOf(s, d).score, 100);
+    ok(s.data.week[0].length === 4);
+    s.update((x) => { delete x.freeMeals[0].replaces; });
+    eq(s.consumed(d).kcal, all);
+  });
+  test('substituição: não marca a refeição substituída nem substitui duas vezes', () => {
+    const s = clean(), d = '2026-03-02', meal = swap(s, d, 0);
+    let a = false, b = false;
+    try { s.setConsumed(d, meal.id, true); } catch { a = true; }
+    try { swap(s, d, 0, 500, 'outra'); } catch { b = true; }
+    ok(a && b && s.data.freeMeals.length === 1);
+  });
+  test('substituição não cobre uma segunda refeição; a avulsa continua cobrindo', () => {
+    const s = clean(), d = '2026-03-02';
+    swap(s, d, 0);
+    let x = dayOf(s, d);
+    ok(x.meals.filter((m) => m.state === 'done').length === 1 && x.meals.filter((m) => m.state === 'missed').length === 3);
+    eq(x.score, 25);
+    s.saveFree({ id: 'solta', name: 'Pizza', date: d, kcal: 600 });
+    x = dayOf(s, d);
+    eq(x.meals.filter((m) => m.state === 'covered').length, 1);
+  });
+  test('pet: 80% ganha o dia, 75% não; hoje não conta; recorde fica', () => {
+    const s = clean();
+    s.update((d) => { d.week = d.week.map((l) => [...l, { ...U.clone(l[0]), id: 'quinta_ref', name: 'Ceia' }]); }); // 5 refeições
+    eat(s, '2026-03-02', 5); eat(s, '2026-03-03', 4); eat(s, '2026-03-04', 5);
+    let p = P.status(s.data, '2026-03-05');
+    ok(p.current === 3 && p.best === 3 && p.total === 3);
+    eat(s, '2026-03-05', 2);
+    eq(P.status(s.data, '2026-03-05').current, 3); // hoje ainda não interrompe
+    s.syncPet('2026-03-05');
+    p = P.status(s.data, '2026-03-06');
+    ok(p.current === 0 && p.best === 3 && p.total === 3 && p.mood === 'cheer');
+    eat(s, '2026-03-06', 4);
+    ok(P.status(s.data, '2026-03-07').current === 1 && P.status(s.data, '2026-03-07').mood === 'party');
+  });
+  test('pet: recompensas em 7 dias são permanentes, mesmo se o registro mudar', () => {
+    const s = clean();
+    for (let i = 0; i < 7; i++) eat(s, U.addDays('2026-03-02', i), 4);
+    s.syncPet('2026-03-09');
+    eq(s.data.pet.best, 7); ok(s.data.pet.unlocked.join() === '7');
+    s.update((d) => { d.days = {}; });
+    s.syncPet('2026-03-12');
+    const p = P.status(s.data, '2026-03-12');
+    ok(p.current === 0 && p.best === 7 && p.unlocked.length === 1 && p.next.days === 15);
+  });
+  test('fases: duração inclui os dois dias; sobreposição é recusada', () => {
+    eq(F.length('2026-03-02', '2026-03-29'), 28);
+    ok(F.endFor('2026-03-02', 28) === '2026-03-29');
+    const p = F.progress({ start: '2026-03-02', end: '2026-03-11' }, '2026-03-04');
+    ok(p.elapsed === 3 && p.left === 7 && p.pct === 30);
+    let failed = false;
+    try { F.check({ phases: [{ id: 'a', name: 'A', start: '2026-03-02', end: '2026-03-11', closedAt: null }] }, { id: 'b', start: '2026-03-11', end: '2026-03-20' }); } catch { failed = true; }
+    ok(failed);
+  });
+  test('fase: relatório guardado não muda com dieta, meta, gasto e perfil novos', () => {
+    const s = clean();
+    s.update((d) => {
+      d.energy = { sex: 'm', weight: 80, height: 180, age: 30, activity: 1.55 };
+      d.reports = { since: '2026-03-02', days: {} };
+      d.weekGoals = { '2026-03-02': { cardio: 140, steps: 70000 } };
+      d.weights = [{ id: 'a', date: '2026-03-02', kg: 80, note: '' }, { id: 'b', date: '2026-03-08', kg: 79, note: '' }];
+      d.phases = [{ id: 'f', name: 'Cut', type: 'cutting', start: '2026-03-02', end: '2026-03-08', startWeight: null, goalWeight: 75, objective: '', notes: '', closedAt: null }];
+    });
+    eat(s, '2026-03-02', 4);
+    F.sync(s, '2026-03-09');
+    const f = s.data.phases[0], saved = JSON.stringify(f.report);
+    ok(f.closedAt === '2026-03-08' && f.report.days === 7);
+    eq(f.report.weight.diff, -1); eq(f.report.activity.cardioTarget.goal, 140); eq(f.report.food.completeDays, 1);
+    ok(f.report.food.plannedKcal > 0 && f.report.food.consumedKcal > 0 && f.report.energy.gapDays === 1);
+    s.update((d) => { d.week = d.week.map(() => []); d.energy.weight = 130; d.goals.kcal = 900; d.weekGoals = {}; d.profile.freeLimit = 9; });
+    ok(JSON.stringify(s.data.phases[0].report) === saved);
+    const again = F.report(s, s.data.phases[0], '2026-03-08', '2026-03-20');
+    eq(again.food.plannedKcal, f.report.food.plannedKcal);
+  });
+  test('backup leva substituições, pet e fases', () => {
+    const a = clean(), b = fresh();
+    swap(a, '2026-03-02', 1);
+    a.update((d) => { d.pet = { name: 'Brutus', best: 9, unlocked: [7] }; d.phases = [{ id: 'f', name: 'Bulk', type: 'bulking', start: '2026-03-02', end: '2026-04-02', startWeight: 70, goalWeight: null, objective: 'x', notes: '', closedAt: null }]; });
+    b.restore(a.exportJSON());
+    ok(['freeMeals', 'pet', 'phases'].every((k) => JSON.stringify(a.data[k]) === JSON.stringify(b.data[k])));
+  });
+  test('cores: um azul por aba, clareando em ordem e legível; redistribui com mais abas', () => {
+    const T = MC.theme, lum = (h) => T.contrast(h, '#000000');
+    [6, 9, 10, 12].forEach((n) => {
+      const c = T.palette(n);
+      eq(new Set(c.map((x) => x.ink)).size, n);
+      ok(c.every((x, i) => !i || (lum(x.ink) > lum(c[i - 1].ink) && lum(x.fill) > lum(c[i - 1].fill))), 'ordem');
+      ok(c.every((x) => T.contrast(x.ink, '#282c34') >= 4.3 && T.contrast(x.ink, '#1f2228') >= 4.5 && T.contrast(x.fill, x.on) >= 4.5), 'contraste');
+    });
+    ok(T.palette(9)[4].ink !== T.palette(10)[4].ink);
+  });
+
+  }
+
   root.MC_TEST_RESULTS = results;
 })(typeof window !== 'undefined' ? window : globalThis);

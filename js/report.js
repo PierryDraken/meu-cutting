@@ -39,30 +39,36 @@
     return U.iso(d);
   }
 
+  /** Passos antigos só usam o peso guardado neles; o peso atual vale apenas para a semana atual. */
+  const stepsKcalOf = (data, x, current) => N.stepsKcal(x.steps, x.weight || (current ? data.energy?.weight : null));
+
+  /** O que foi registrado em um dia, comparado com o plano guardado na época. */
+  function day(store, date, today, current = U.weekStart(date) === U.weekStart(today)) {
+    const data = store.data;
+    const snap = data.reports?.days[date] || null;
+    const records = data.days[date]?.meals || {};
+    const eaten = store.consumed(date);
+    const free = store.freeOn(date);
+    const replaced = MC.adherence.replacements(data, date);
+    const planned = data.adherence?.days[date]?.meals.map((m) => m.id) || snap?.meals || null;
+    const missing = planned ? planned.filter((id) => !records[id]?.consumed && !replaced[id]).length : null;
+    // Só as livres que não substituem uma refeição do plano cobrem outra que faltou.
+    const covering = free.filter((x) => !x.replaces || !planned?.includes(x.replaces.mealId)).length;
+    // Dia completo: cada refeição planejada foi marcada, substituída ou coberta por uma refeição livre.
+    const complete = date <= today && planned !== null && (eaten.count > 0 || free.length > 0) && missing <= covering;
+    return {
+      date, snap, eaten, complete, registered: eaten.count > 0 || free.length > 0,
+      kcal: eaten.kcal + free.reduce((s, x) => s + x.kcal, 0),
+      steps: (data.steps || []).filter((x) => x.date === date).reduce((s, x) => s + (stepsKcalOf(data, x, current) || 0), 0),
+    };
+  }
+
   /** Relatório de uma semana. O plano, o gasto e as metas são os guardados na época. */
   function week(store, start, today = U.iso()) {
     const data = store.data, end = U.addDays(start, 6), current = start === U.weekStart(today);
     const free = (data.freeMeals || []).filter((x) => inRange(x, start, end));
-    const steps = (data.steps || []).filter((x) => inRange(x, start, end)).map((x) => {
-      const weight = x.weight || (current ? data.energy?.weight : null);
-      return { date: x.date, steps: x.steps, kcal: N.stepsKcal(x.steps, weight) };
-    });
-    const days = Array.from({ length: 7 }, (_, i) => {
-      const date = U.addDays(start, i);
-      const snap = data.reports?.days[date] || null;
-      const records = data.days[date]?.meals || {};
-      const eaten = store.consumed(date);
-      const freeHere = free.filter((x) => x.date === date);
-      const planned = data.adherence?.days[date]?.meals.map((m) => m.id) || snap?.meals || null;
-      const missing = planned ? planned.filter((id) => !records[id]?.consumed).length : null;
-      // Dia completo: cada refeição planejada foi marcada (ou trocada por uma refeição livre).
-      const complete = date <= today && planned !== null && (eaten.count > 0 || freeHere.length > 0) && missing <= freeHere.length;
-      return {
-        date, snap, eaten, complete, registered: eaten.count > 0 || freeHere.length > 0,
-        kcal: eaten.kcal + freeHere.reduce((s, x) => s + x.kcal, 0),
-        steps: steps.filter((x) => x.date === date).reduce((s, x) => s + (x.kcal || 0), 0),
-      };
-    });
+    const steps = (data.steps || []).filter((x) => inRange(x, start, end)).map((x) => ({ ...x, kcal: stepsKcalOf(data, x, current) }));
+    const days = Array.from({ length: 7 }, (_, i) => day(store, U.addDays(start, i), today, current));
     const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);
     const complete = days.filter((d) => d.complete);
     const planned = days.every((d) => d.snap) ? Math.round(sum(days, (d) => d.snap.kcal)) : null;
@@ -89,7 +95,7 @@
       registeredDays: days.filter((d) => d.registered).length,
       registered: days.some((d) => d.registered) ? Math.round(sum(days, (d) => d.kcal)) : null,
       macros: days.some((d) => d.eaten.count) ? Object.fromEntries(['p', 'c', 'f'].map((k) => [k, sum(days, (d) => d.eaten[k])])) : null,
-      meals: sum(days, (d) => d.eaten.count), free: free.length, freeKcal: sum(free, (x) => x.kcal),
+      meals: sum(days, (d) => d.eaten.count), substitutions: free.filter((x) => x.replaces), free: free.length, freeKcal: sum(free, (x) => x.kcal),
       balance, hb, stepsKcal, expenditure, stepsMissing: steps.some((x) => x.kcal === null),
       weight: { count: w.list.length, first: w.list[0] || null, last: w.list[w.list.length - 1] || null, avg: w.avg, previous: prev.avg, change: compare(w.avg, prev.avg) },
       strength: store.weekSessions(start),
@@ -110,5 +116,5 @@
     return [...new Set(dates.map((d) => U.weekStart(d)))].filter((w) => w <= now).sort().reverse();
   }
 
-  MC.report = { STABLE_KG, PERIODS, periodStart, weights, weekWeights, weeklyWeights, compare, week, weeks };
+  MC.report = { STABLE_KG, PERIODS, periodStart, weights, weekWeights, weeklyWeights, compare, day, week, weeks };
 })(typeof window !== 'undefined' ? window : globalThis);
