@@ -120,3 +120,16 @@ Cada usuário já tem sua própria chave (`meucutting:user:<id>`) e há um índi
 
 ## Limitações desta entrega
 Sem sincronização entre aparelhos e sem lembretes/notificações. A instalação e o modo offline exigem o site publicado (https); abrindo o arquivo direto, o app funciona sem eles.
+
+## Dieta por dia da semana
+Em **Dieta**, escolha Seg a Dom. Cada dia tem suas refeições, opções e totais; no fim da tela há a semana somada.
+- **Copiar dia / Colar dia** e **Copiar refeição / Colar refeição** (em outro dia, horário ou no lugar de outra). Substituir sempre pede confirmação.
+- Na primeira abertura, a dieta anterior é copiada para os sete dias. A cópia dos dados de antes fica em `meucutting:antes-semana:<usuário>` no navegador.
+- Trocas "só neste dia" continuam ligadas à data.
+
+## Biblioteca de alimentos
+607 alimentos, por 100 g, em `js/library.js`. Só os que você usa são copiados para os seus dados (e para o backup).
+- TACO, 4ª ed. (NEPA/UNICAMP, 2011): alimentos `t_*`.
+- TBCA (USP/FoRC), para o que a TACO não traz: alimentos `b_*`, obtidos de compilação de terceiros (github.com/jh-ennifer/macros-api).
+- Medidas caseiras: IBGE, POF, Tabela de Medidas Referidas (médias, aproximadas), via github.com/brolesi/taco. Nem todo alimento tem.
+- Na TACO o carboidrato inclui fibra; na TBCA é o disponível, sem fibra.

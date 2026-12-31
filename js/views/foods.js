@@ -8,8 +8,10 @@
   const FILTERS = [['all', 'Todos'], ['mine', 'Personalizados'], ['orig', 'Originais']];
   const SUGGESTIONS = ['colher de sopa', 'colher de servir', 'colher de chá', 'concha média', 'xícara', 'copo', 'unidade', 'fatia', 'porção'];
 
-  const isOriginal = (f) => f.id.startsWith('d_');
-  const tag = (f) => (isOriginal(f) ? ' <span class="tag est">Original</span>' : ' <span class="tag mine">Meu alimento</span>');
+  const isLibrary = (f) => /^[tb]_/.test(f.id);
+  /** Originais e itens da biblioteca: nome e nutrientes protegidos. */
+  const isOriginal = (f) => f.id.startsWith('d_') || isLibrary(f);
+  const tag = (f) => (isOriginal(f) ? ` <span class="tag est">${isLibrary(f) ? 'Biblioteca' : 'Original'}</span>` : ' <span class="tag mine">Meu alimento</span>');
   /** Texto para listas de seleção, onde não cabem etiquetas. */
   const optionName = (f) => f.name + (isOriginal(f) ? (f.demo ? ' (DEMO)' : '') : ' (meu)');
 
@@ -44,9 +46,9 @@
   function assertMeasuresFree(data, food, next) {
     const lost = (i) => i.foodId === food.id && i.unit !== 'g' && !next[i.unit];
     const fail = (unit, where) => { throw new Error(`A medida "${N.unitLabel(food, unit)}" está em uso ${where}. Troque a medida lá antes de excluí-la.`); };
-    data.meals.forEach((m) => m.options.forEach((o) => o.items.filter(lost).forEach((i) => fail(i.unit, `em ${m.name}`))));
+    data.week.forEach((list, wd) => list.forEach((m) => m.options.forEach((o) => o.items.filter(lost).forEach((i) => fail(i.unit, `em ${m.name} (${MC.plan.DAYS[wd]})`)))));
     Object.entries(data.days).forEach(([date, day]) => Object.entries(day.meals).forEach(([id, e]) => {
-      if (!e.consumed && data.meals.some((m) => m.id === id)) (e.items || []).filter(lost).forEach((i) => fail(i.unit, `numa troca de ${U.fmtDate(date)}`));
+      if (!e.consumed && data.week[U.weekday(date)].some((m) => m.id === id)) (e.items || []).filter(lost).forEach((i) => fail(i.unit, `numa troca de ${U.fmtDate(date)}`));
     }));
   }
 
@@ -107,9 +109,9 @@
 
   function remove(id) {
     const d = MC.store.data, food = d.foods.find((f) => f.id === id);
-    if (!food || isOriginal(food)) return ui.toast('Alimentos originais não podem ser excluídos.');
-    const inPlan = d.meals.filter((m) => m.options.some((o) => o.items.some((i) => i.foodId === id))).map((m) => m.name);
-    const inDays = Object.entries(d.days).filter(([, day]) => Object.entries(day.meals).some(([mid, e]) => !e.consumed && d.meals.some((m) => m.id === mid) && e.items?.some((i) => i.foodId === id))).map(([date]) => U.fmtDate(date));
+    if (!food || food.id.startsWith('d_')) return ui.toast('Alimentos originais não podem ser excluídos.');
+    const inPlan = d.week.flatMap((list, wd) => list.filter((m) => m.options.some((o) => o.items.some((i) => i.foodId === id))).map((m) => `${m.name} (${MC.plan.DAYS[wd]})`));
+    const inDays = Object.entries(d.days).filter(([date, day]) => Object.entries(day.meals).some(([mid, e]) => !e.consumed && d.week[U.weekday(date)].some((m) => m.id === mid) && e.items?.some((i) => i.foodId === id))).map(([date]) => U.fmtDate(date));
     if (inPlan.length) return ui.toast(`Em uso em: ${inPlan.join(', ')}. Remova-o das refeições antes.`);
     if (inDays.length) return ui.toast(`Em uso numa troca do dia ${inDays.join(', ')}. Desfaça a troca antes.`);
     ui.confirm(`Excluir "${food.name}"? O histórico já registrado é mantido.`, () => MC.store.update((x) => { x.foods = x.foods.filter((f) => f.id !== id); }));
@@ -124,7 +126,7 @@
       <div class="small muted num">100 g: ${U.fmt(f.kcal, 1)} kcal · P ${U.fmt(f.p, 1)} · C ${U.fmt(f.c, 1)} · G ${U.fmt(f.f, 1)}</div>
       <div class="small muted">${Object.entries(f.measures).map(([u, m]) => `1 ${U.esc(N.unitLabel(f, u))} = ${U.fmt(m.g, 1)} g${m.est ? ' (estimado)' : ''}`).join(' · ') || 'Sem medidas caseiras (só gramas)'}<br>${f.source ? `Fonte: ${U.esc(f.source)}` : 'Fonte não informada'}</div></div>
       <div class="row">${isOriginal(f)
-        ? `<button class="sm" data-action="food-edit" data-id="${U.esc(f.id)}">Medidas</button>`
+        ? `<button class="sm" data-action="food-edit" data-id="${U.esc(f.id)}">Medidas</button>${isLibrary(f) ? `<button class="sm danger" data-action="food-del" data-id="${U.esc(f.id)}">Remover</button>` : ''}`
         : `<button class="sm" data-action="food-edit" data-id="${U.esc(f.id)}">Editar</button><button class="sm danger" data-action="food-del" data-id="${U.esc(f.id)}">Excluir</button>`}</div></li>`).join('')
       || `<li class="empty">${view.filter === 'mine' && !q ? 'Você ainda não cadastrou alimentos. Toque em “+ Adicionar alimento”.' : 'Nenhum alimento encontrado.'}</li>`;
   }

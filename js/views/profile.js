@@ -84,7 +84,7 @@
         ${notes ? `<div class="small muted">${notes}</div>` : ''}
         <ul class="list">${d.meals.map((m) => {
           // Só dá para marcar refeições que ainda existem no plano.
-          const can = d.date <= today && data.meals.some((x) => x.id === m.id);
+          const can = d.date <= today && data.week[U.weekday(d.date)].some((x) => x.id === m.id);
           return `<li><div class="small">${U.esc(m.time)} · ${U.esc(m.name)} <span class="tag ${STATE[m.state][1]}">${STATE[m.state][0]}</span></div>
             ${can ? `<button class="sm" data-action="mark" data-date="${d.date}" data-id="${U.esc(m.id)}" data-on="${m.state === 'done' ? '' : '1'}">${m.state === 'done' ? 'Desfazer' : 'Comi'}</button>` : ''}</li>`;
         }).join('') || '<li class="empty">Nada a acompanhar neste dia.</li>'}</ul></details>`;

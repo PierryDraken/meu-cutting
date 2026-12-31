@@ -97,7 +97,7 @@
       const macro = (label, k) => `<div class="card"><div class="muted small">${label}</div>
         <div class="num"><strong>${U.fmt(eaten[k], 1)}</strong> / ${U.fmt(g[k])} g</div>${ui.progress(eaten[k], g[k])}</div>`;
 
-      const planRows = [...s.data.meals].sort((a, b) => a.time.localeCompare(b.time)).map((m) => {
+      const planRows = [...s.mealsFor(date)].sort((a, b) => a.time.localeCompare(b.time)).map((m) => {
         const x = s.mealOn(date, m);
         return `<li class="${x.consumed ? 'done' : ''}"><div><h3>${U.esc(m.time)} · ${U.esc(m.name)}${ui.demo(m.demo)}${x.changed ? ' <span class="tag ok">trocada</span>' : ''}</h3>
           <div class="small muted">${U.esc(x.optionName)}: ${x.rows.map((r) => `${U.esc(r.name)} (${ui.qty(r)})`).join(', ') || 'sem alimentos'}</div>
@@ -105,7 +105,7 @@
           <div class="row"><button class="sm ${x.consumed ? '' : 'primary'}" data-action="toggle" data-id="${U.esc(m.id)}" data-on="${x.consumed ? '' : '1'}">${x.consumed ? 'Desfazer' : 'Comi'}</button>
           <button class="sm" data-action="swap" data-id="${U.esc(m.id)}">Trocar</button></div></li>`;
       });
-      const orphans = Object.entries(day.meals).filter(([id, e]) => e.consumed && !s.data.meals.some((m) => m.id === id))
+      const orphans = Object.entries(day.meals).filter(([id, e]) => e.consumed && !s.mealsFor(date).some((m) => m.id === id))
         .map(([id, e]) => `<li class="done"><div><h3>${U.esc(e.consumed.mealName)} (fora do plano atual)</h3><div class="small num">${ui.macros(e.consumed.total)}</div></div>
           <button class="sm" data-action="toggle" data-id="${U.esc(id)}" data-on="">Desfazer</button></li>`);
 

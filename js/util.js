@@ -15,6 +15,8 @@
     },
     parseDate: (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); },
     addDays(s, n) { const d = this.parseDate(s); d.setDate(d.getDate() + n); return this.iso(d); },
+    /** Dia da semana: 0 = segunda … 6 = domingo. */
+    weekday(s) { return (this.parseDate(s).getDay() + 6) % 7; },
     /** Segunda-feira da semana da data. */
     weekStart(s) { return this.addDays(s, -((this.parseDate(s).getDay() + 6) % 7)); },
     fmtDate(s, opts = { day: '2-digit', month: '2-digit' }) { return this.parseDate(s).toLocaleDateString('pt-BR', opts); },

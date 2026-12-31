@@ -81,7 +81,7 @@
     /** Quantidade legível (já escapada). Recebe uma linha calculada (com unitLabel). */
     qty(i) {
       const n = U.fmt(i.qty, 2), label = i.unit === 'g' ? 'g' : i.unitLabel || MC.nutrition.UNITS[i.unit] || 'medida';
-      const plural = { unidade: 'unidades', colher: 'colheres', concha: 'conchas' };
+      const plural = { unidade: 'unidades', colher: 'colheres', concha: 'conchas', 'colher de sopa': 'colheres de sopa', 'colher de chá': 'colheres de chá', 'colher de servir': 'colheres de servir', 'xícara de chá': 'xícaras de chá', 'copo americano': 'copos americanos', 'copo médio': 'copos médios', fatia: 'fatias', porção: 'porções', bife: 'bifes', filé: 'filés' };
       if (i.unit === 'g') return `${n} g`;
       if (i.qty <= 1) return `${n} ${esc(label)}`;
       return plural[label] ? `${n} ${plural[label]}` : `${n} × ${esc(label)}`;

@@ -38,13 +38,13 @@
     eq(s.consumed(today).kcal, before);
   });
   test('troca do dia não altera o plano nem outros dias', () => {
-    const s = fresh(), meal = s.data.meals[1];
+    const s = fresh(), meal = s.data.week[0][1];
     const items = MC.util.clone(meal.options[0].items);
     items[0].foodId = 'd_patinho';
     s.update((d) => { s.ensureDay(d, today).meals[meal.id] = { optionId: meal.options[0].id, items, consumed: null }; });
-    ok(s.data.meals[1].options[0].items[0].foodId === 'd_frango');
-    ok(s.mealOn(today, s.data.meals[1]).items[0].foodId === 'd_patinho');
-    ok(s.mealOn('2000-01-01', s.data.meals[1]).items[0].foodId === 'd_frango');
+    ok(s.data.week[0][1].options[0].items[0].foodId === 'd_frango');
+    ok(s.mealOn(today, s.data.week[0][1]).items[0].foodId === 'd_patinho');
+    ok(s.mealOn('2000-01-01', s.data.week[0][1]).items[0].foodId === 'd_frango');
   });
   test('backup e restauração preservam tudo', () => {
     const a = fresh(), b = fresh();
@@ -64,7 +64,7 @@
     const s = fresh();
     s.update((d) => { s.ensureDay(d, today).water.push({ id: 'meu', ml: 300, time: '08:00' }); });
     s.removeDemo();
-    eq(s.data.foods.length, 0); eq(s.data.meals.length, 0); eq(s.water(s.day(today)), 300); ok(!s.hasDemo());
+    eq(s.data.foods.length, 0); eq(s.data.week.flat().length, 0); eq(s.water(s.day(today)), 300); ok(!s.hasDemo());
   });
   test('média semanal considera só dias com registro', () => {
     const s = fresh();
@@ -116,7 +116,7 @@
     s.update((d) => { d.days = {}; });
     const base = s.planned('2026-03-02').kcal;
     eq(s.plannedWeek('2026-03-04').total.kcal, base * 7);
-    const meal = s.data.meals[3];
+    const meal = s.data.week[0][3];
     s.update((d) => { s.ensureDay(d, '2026-03-05').meals[meal.id] = { optionId: meal.options[1].id, items: null, consumed: null }; });
     const delta = s.planned('2026-03-05').kcal - base;
     ok(Math.abs(delta) > 1);
@@ -165,7 +165,7 @@
     s.syncAdherence('2026-03-02');
     return s;
   };
-  const eat = (s, date, n = 4) => s.data.meals.slice(0, n).forEach((m) => s.setConsumed(date, m.id, true));
+  const eat = (s, date, n = 4) => s.data.week[0].slice(0, n).forEach((m) => s.setConsumed(date, m.id, true));
   const free = (s, ...dates) => s.update((d) => { d.freeMeals = dates.map((date, i) => ({ id: 'f' + i, name: 'Livre', date, kcal: 900 })); });
   const week = (s, today = '2026-03-09') => A.evaluateWeek(s.data, '2026-03-02', today);
   const fullWeek = (s) => { for (let i = 0; i < 7; i++) eat(s, MC.util.addDays('2026-03-02', i)); };
@@ -176,12 +176,12 @@
   });
   test('adesão: refeição não cumprida reduz a nota', () => {
     const s = withProfile(); fullWeek(s);
-    s.data.meals.forEach((m) => s.setConsumed('2026-03-04', m.id, false));
+    s.data.week[0].forEach((m) => s.setConsumed('2026-03-04', m.id, false));
     eq(week(s).score, 86); // 24 de 28
   });
   test('adesão: livre dentro do limite cobre refeição e não penaliza calorias', () => {
     const s = withProfile(1); fullWeek(s);
-    s.setConsumed('2026-03-04', s.data.meals[3].id, false);
+    s.setConsumed('2026-03-04', s.data.week[0][3].id, false);
     free(s, '2026-03-04');
     const w = week(s); eq(w.covered, 1); eq(w.offDays, 0); eq(w.score, 100);
   });
@@ -206,7 +206,7 @@
   test('adesão: semana nova preserva a anterior, mesmo mudando limite e dieta', () => {
     const s = withProfile(2); fullWeek(s);
     s.syncAdherence('2026-03-08'); s.syncAdherence('2026-03-09');
-    s.update((d) => { d.profile.freeLimit = 7; d.profile.goal = 'gain'; d.meals.push({ id: 'novo', name: 'Ceia', time: '22:00', options: [{ id: 'o', name: 'o', items: [] }], defaultOptionId: 'o' }); });
+    s.update((d) => { d.profile.freeLimit = 7; d.profile.goal = 'gain'; d.week[0].push({ id: 'novo', name: 'Ceia', time: '22:00', options: [{ id: 'o', name: 'o', items: [] }], defaultOptionId: 'o' }); });
     s.syncAdherence('2026-03-10');
     const old = week(s, '2026-03-10'); eq(old.score, 100); eq(old.limit, 2); eq(old.done + old.missed, 28); ok(old.goal === 'lose');
     const now = A.evaluateWeek(s.data, '2026-03-09', '2026-03-10'); eq(now.limit, 7); eq(now.done, 0);
@@ -263,6 +263,94 @@
     ok(s.weekGoals('2026-02-23').cardio === null);
     b.restore(s.exportJSON()); eq(b.weekGoals('2026-03-02').steps, 25000);
     b.restore(old); ok(b.data.weekGoals === undefined && b.data.steps === undefined);
+  });
+
+  test('biblioteca: busca sem acentos, em qualquer ordem, sem duplicar os originais', () => {
+    const s = fresh(), L = MC.library;
+    ok(L.size > 590);
+    const hit = (q) => L.search(s.data, q).map((x) => x.food);
+    ok(hit('peito de frango')[0].id === 'd_frango');
+    ok(!hit('frango peito grelhado').some((f) => f.id === 't_410'));
+    ok(hit('mucarela').some((f) => f.id === 't_463'));
+    ok(hit('TILAPIA grelhado')[0].id === 'b_C0486E');
+    ['arroz','macarrao','cuscuz','aveia','farofa','pipoca','tapioca','lentilha','grao de bico','ervilha','coxa','sobrecoxa','patinho','alcatra','carne moida','picanha','tilapia','atum','sardinha','ovo','acerola','maracuja','coco','batata doce','inhame','chuchu','leite integral','leite desnatado','leite po desnatado','requeijao','iogurte natural','pao forma','biscoito agua sal','torrada','granola','mel','pasta amendoim']
+      .forEach((q) => ok(hit(q).length, `nada para ${q}`));
+  });
+  test('biblioteca: valores válidos em todos os alimentos e medidas em gramas', () => {
+    MC.library.search(MC.seed.empty(), '').forEach(({ food: f }) => {
+      ['kcal', 'p', 'c', 'f'].forEach((k) => ok(Number.isFinite(f[k]) && f[k] >= 0, f.name));
+      ok(f.source, f.name);
+      Object.values(f.measures).forEach((m) => ok(m.g > 0 && m.label, f.name));
+    });
+  });
+  test('medidas caseiras são específicas de cada alimento', () => {
+    const L = MC.library, oat = L.get('t_7'), rice = L.get('t_3');
+    ok(oat.measures.colher.g === 15 && rice.measures.colher.g === 25);
+    const r = N.calcItem({ foodId: 't_7', qty: 2, unit: 'colher' }, [oat]);
+    eq(r.grams, 30); eq(r.kcal, 394 * 0.3); ok(r.estimated);
+  });
+  test('dados antigos (dieta única) são copiados para os sete dias, sem perdas', () => {
+    const store = memory(), old = MC.seed.demo();
+    old.foods.push({ id: 'f_x', name: 'Meu bolo', kcal: 300, p: 5, c: 40, f: 12, source: '', estimated: false, demo: false, measures: {} });
+    const raw = JSON.stringify(old);
+    store.setItem(MC.storage.META, JSON.stringify({ schema: 1, activeUserId: 'u1', users: [{ id: 'u1', name: 'Eu' }] }));
+    store.setItem(MC.storage.userKey('u1'), raw);
+    const s = MC.storage.createStore(store); s.load();
+    ok(s.data.week.length === 7 && s.data.meals === undefined);
+    s.data.week.forEach((d) => ok(JSON.stringify(d) === JSON.stringify(old.meals)));
+    ok(JSON.stringify(s.data.days) === JSON.stringify(old.days));
+    ok(s.data.foods.some((f) => f.id === 'f_x'));
+    ok(store.getItem('meucutting:antes-semana:u1') === raw);
+    const arroz = s.data.foods.find((f) => f.id === 'd_arroz');
+    ok(arroz.measures.colher.g === 25 && arroz.measures.concha.g === 100);
+  });
+  test('cada dia da semana é independente e a semana soma os sete', () => {
+    const s = fresh();
+    s.update((d) => { d.week[1][0].options[0].items[0].qty = 3; d.week[2] = []; });
+    eq(s.data.week[0][0].options[0].items[0].qty, 1);
+    eq(s.planned('2026-03-04').kcal, 0); // quarta
+    ok(s.planned('2026-03-03').kcal > s.planned('2026-03-02').kcal);
+    eq(s.plannedWeek('2026-03-02').total.kcal, [2, 3, 4, 5, 6, 7, 8].reduce((t, d) => t + s.planned(`2026-03-0${d}`).kcal, 0));
+  });
+  test('copiar e colar um dia: cópia independente, origem intacta', () => {
+    const s = fresh();
+    s.update((d) => { d.week[0][1].name = 'Almoço de segunda'; d.week[0].pop(); });
+    const source = MC.util.clone(s.data.week[0]);
+    s.pasteDay(source, 1);
+    ok(JSON.stringify(s.data.week[0]) === JSON.stringify(source));
+    ok(s.data.week[1].map((m) => m.name).join() === source.map((m) => m.name).join());
+    eq(s.data.week[1].length, 3);
+    ok(s.data.week[1][1].options.length === source[1].options.length);
+    ok(s.data.week[1][1].options[0].id !== source[1].options[0].id);
+    ok(s.data.week[1][1].defaultOptionId === s.data.week[1][1].options[0].id);
+    eq(s.planned('2026-03-03').kcal, s.planned('2026-03-02').kcal);
+    s.update((d) => { d.week[1][0].options[0].items[0].qty = 9; });
+    eq(s.data.week[0][0].options[0].items[0].qty, 1);
+  });
+  test('colar refeição: nova ou no lugar de outra, com horário próprio', () => {
+    const s = fresh(), lunch = MC.util.clone(s.data.week[0][1]);
+    s.pasteMeal(lunch, 2, { time: '15:00', name: 'Pós-treino' });
+    eq(s.data.week[2].length, 5); eq(s.data.week[0].length, 4);
+    const dinner = s.data.week[2][3];
+    s.pasteMeal(lunch, 2, { replaceId: dinner.id });
+    eq(s.data.week[2].length, 5);
+    ok(s.data.week[2][3].id === dinner.id && s.data.week[2][3].name === lunch.name);
+  });
+  test('colar não altera o que já foi marcado como consumido', () => {
+    const s = fresh(), day = '2026-03-03';
+    s.setConsumed(day, 'd_cafe', true);
+    const before = s.consumed(day).kcal;
+    s.pasteDay(MC.util.clone(s.data.week[0]).slice(1), 1, day);
+    eq(s.consumed(day).kcal, before);
+  });
+  test('backup leva a dieta semanal e os alimentos da biblioteca; backup antigo é migrado', () => {
+    const a = fresh(), b = fresh();
+    a.update((d) => { MC.library.ensure(d, 'b_C0486E'); d.week[4][0].options[0].items.push({ id: 'z', foodId: 'b_C0486E', qty: 120, unit: 'g' }); });
+    b.restore(a.exportJSON());
+    ok(JSON.stringify(a.data) === JSON.stringify(b.data));
+    const old = JSON.parse(a.exportJSON()); old.data = MC.seed.demo();
+    b.restore(JSON.stringify(old));
+    ok(b.data.week.length === 7 && b.data.week[6].length === 4);
   });
 
   root.MC_TEST_RESULTS = results;

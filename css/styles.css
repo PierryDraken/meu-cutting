@@ -75,6 +75,16 @@ label.check{display:flex;gap:8px;align-items:center;font-size:.88rem}
 .measure{display:grid;grid-template-columns:minmax(0,1fr) 90px auto;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .measure .check{grid-column:1/-1}
 #measures{margin:8px 0}
+.weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:12px}
+.weekdays button{padding:4px 0}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:700px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+button:disabled{opacity:.45;cursor:default}
+button:disabled:hover{border-color:var(--line)}
+.picker{padding:16px;display:flex;flex-direction:column;gap:10px}
+.picker header{justify-content:space-between}
+.picker h2{margin:0}
+.picker .list{max-height:55vh;overflow:auto}
 #cardio-history summary{cursor:pointer}
 textarea{resize:vertical}
 .notes{white-space:pre-line;overflow-wrap:anywhere}

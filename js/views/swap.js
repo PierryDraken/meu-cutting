@@ -4,7 +4,8 @@
   const { util: U, ui, nutrition: N } = MC;
   const v = { mode: 'item', mealId: null, source: '', itemId: '', foodId: '', unit: 'g', match: 'kcal', qty: '' };
 
-  const currentMeal = () => MC.store.data.meals.find((m) => m.id === v.mealId) || MC.store.data.meals[0];
+  const dayMeals = () => [...MC.store.mealsFor(MC.state.date)].sort((a, b) => a.time.localeCompare(b.time));
+  const currentMeal = () => dayMeals().find((m) => m.id === v.mealId) || dayMeals()[0];
   const select = (key, label, options) => `<label class="field">${label}<select data-change="set" data-key="${key}">${options
     .map(([val, l]) => `<option value="${U.esc(val)}" ${val === v[key] ? 'selected' : ''}>${U.esc(l)}</option>`).join('')}</select></label>`;
 
@@ -14,7 +15,7 @@
   /** Opção escolhida no modo refeição completa: "mealId|optionId". */
   function sources(meal, now) {
     const out = [];
-    [meal, ...MC.store.data.meals.filter((m) => m.id !== meal.id)].forEach((m) => m.options.forEach((o) => {
+    [meal, ...dayMeals().filter((m) => m.id !== meal.id)].forEach((m) => m.options.forEach((o) => {
       if (m.id === meal.id && o.id === now.option.id && !now.changed) return;
       out.push([`${m.id}|${o.id}`, `${m.id === meal.id ? '' : m.name + ': '}${o.name}`, m, o]);
     }));
@@ -55,7 +56,7 @@
     if (!now.items.some((i) => i.id === v.itemId)) v.itemId = now.items[0].id;
     const origItem = now.items.find((i) => i.id === v.itemId);
     const foods = data.foods.filter((f) => f.id !== origItem.foodId).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-    if (!foods.length) return '<div class="card empty">Cadastre outro alimento para poder trocar.</div>';
+    if (!foods.length) return '<div class="card stack"><div class="empty">Escolha o alimento que vai entrar.</div><button data-action="swap-lib">Buscar na biblioteca</button></div>';
     if (!foods.some((f) => f.id === v.foodId)) v.foodId = foods[0].id;
     const food = foods.find((f) => f.id === v.foodId);
     if (!N.units(food).includes(v.unit)) v.unit = 'g';
@@ -68,6 +69,7 @@
         ${select('unit', 'Medida', N.units(food).map((u) => [u, N.unitLabel(food, u)]))}
         ${v.match === 'manual' ? `<label class="field">Quantidade<input inputmode="decimal" data-change="set" data-key="qty" value="${U.esc(v.qty)}"></label>` : ''}
       </div>
+      <div><button class="sm" data-action="swap-lib">Buscar outro na biblioteca</button></div>
       ${r.error ? `<div class="error">${r.error}</div>` : `
         <div class="info">Entra <strong>${ui.qty(r.row)}</strong> de ${U.esc(r.row.name)}${v.unit !== 'g' ? ` (${U.fmt(r.row.grams)} g)` : ''}${ui.est(r.row.estimated)}. Os outros alimentos não mudam.</div>
         <h3>Só o alimento</h3>${ui.compare(r.orig, r.row, 'Sai', 'Entra')}
@@ -90,11 +92,11 @@
     render() {
       const meal = currentMeal();
       const head = `<div class="head"><h1>Substituições</h1>${ui.dateBar()}</div>`;
-      if (!meal) return `${head}<div class="card empty">Cadastre uma refeição em Dieta primeiro.</div>`;
+      if (!meal) return `${head}<div class="card empty">Não há refeições neste dia da semana. Monte a dieta em Dieta.</div>`;
       v.mealId = meal.id;
       const now = MC.store.mealOn(MC.state.date, meal);
       return `${head}<div class="stack">
-        <section class="card stack">${select('mealId', 'Refeição', MC.store.data.meals.map((m) => [m.id, `${m.time} · ${m.name}`]))}
+        <section class="card stack">${select('mealId', 'Refeição', dayMeals().map((m) => [m.id, `${m.time} · ${m.name}`]))}
           <div><strong>${U.esc(now.optionName)}</strong>${now.changed ? ' <span class="tag ok">trocada neste dia</span>' : ''}
             <div class="small muted">${now.rows.map((r) => `${U.esc(r.name)} (${ui.qty(r)})`).join(', ')}</div>
             <div class="small num">${ui.macros(now.total)}</div></div>
@@ -114,6 +116,11 @@
     },
     actions: {
       mode: (el) => { v.mode = el.dataset.mode; MC.app.render(); },
+      'swap-lib': () => MC.picker.open((food) => ui.run(() => {
+        MC.store.update((d) => { MC.library.ensure(d, food.id); });
+        v.foodId = food.id;
+        v.unit = 'g';
+      }), 'Alimento que entra'),
       reset: () => ui.run(() => setDay(v.mealId, {}), 'Plano restaurado neste dia'),
       'meal-day': () => ui.run(() => {
         const meal = currentMeal();
@@ -125,7 +132,7 @@
         const meal = currentMeal();
         const [, label, src, opt] = sources(meal, MC.store.mealOn(MC.state.date, meal)).find((s) => s[0] === v.source);
         MC.store.update((d) => {
-          const m = d.meals.find((x) => x.id === meal.id);
+          const m = d.week[U.weekday(MC.state.date)].find((x) => x.id === meal.id);
           let id = opt.id;
           if (src.id !== meal.id) {
             id = U.uid('o');
@@ -137,7 +144,7 @@
           if (day?.meals[m.id]) delete day.meals[m.id];
         });
         v.source = '';
-      }, 'Plano atualizado'),
+      }, 'Plano deste dia da semana atualizado'),
       'item-day': () => ui.run(() => {
         const meal = currentMeal();
         const now = MC.store.mealOn(MC.state.date, meal);
@@ -149,7 +156,7 @@
         const now = MC.store.mealOn(MC.state.date, meal);
         const r = replacement(now);
         MC.store.update((d) => {
-          const m = d.meals.find((x) => x.id === meal.id);
+          const m = d.week[U.weekday(MC.state.date)].find((x) => x.id === meal.id);
           const o = m.options.find((x) => x.id === now.option.id);
           const i = o.items.findIndex((x) => x.id === v.itemId);
           if (i < 0) throw new Error('Este item só existe na troca do dia. Use “Trocar só neste dia”.');

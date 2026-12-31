@@ -11,8 +11,8 @@
   const RULES = { tolerance: 0.05, offDay: 5, extraFree: 10 };
   const GOALS = { lose: 'Perder peso (déficit calórico)', gain: 'Ganhar massa muscular (superávit calórico)', maintain: 'Manter o peso (manutenção)' };
 
-  const planNow = (data) => [...data.meals].sort((a, b) => a.time.localeCompare(b.time)).map((m) => ({ id: m.id, name: m.name, time: m.time }));
-  const dayNow = (data) => ({ meals: planNow(data), kcalGoal: data.goals.demo ? null : data.goals.kcal });
+  const planNow = (data, date) => [...(data.week ? data.week[U.weekday(date)] : data.meals)].sort((a, b) => a.time.localeCompare(b.time)).map((m) => ({ id: m.id, name: m.name, time: m.time }));
+  const dayNow = (data, date) => ({ meals: planNow(data, date), kcalGoal: data.goals.demo ? null : data.goals.kcal });
   const weekNow = (data) => ({ limit: data.profile.freeLimit, goal: data.profile.goal });
 
   /** Atualiza as "fotografias". Dias e semanas passados só são preenchidos se faltarem. */
@@ -22,7 +22,7 @@
     const thisWeek = U.weekStart(today);
     let date = data.profile.since;
     for (let i = 0; date <= today && i < 3700; i++, date = U.addDays(date, 1)) {
-      if (date === today || !a.days[date]) a.days[date] = dayNow(data);
+      if (date === today || !a.days[date]) a.days[date] = dayNow(data, date);
       const week = U.weekStart(date);
       if (week === thisWeek || !a.weeks[week]) a.weeks[week] = weekNow(data);
     }
@@ -51,7 +51,7 @@
       const freeHere = free.filter((x) => x.date === date).length;
       // Cada refeição livre dentro do limite cobre uma refeição não marcada do mesmo dia.
       let cover = allowed.filter((x) => x.date === date).length;
-      const list = date < since ? [] : (snap?.meals || planNow(data));
+      const list = date < since ? [] : (snap?.meals || planNow(data, date));
       const meals = list.map((m) => {
         let state;
         if (records[m.id]?.consumed) state = 'done';
@@ -63,7 +63,7 @@
       const count = (s) => meals.filter((m) => m.state === s).length;
       if (counted) ['done', 'missed', 'pending', 'covered'].forEach((s) => (total[s] += count(s)));
 
-      const goal = counted ? snap?.kcalGoal ?? (snap ? null : dayNow(data).kcalGoal) : null;
+      const goal = counted ? snap?.kcalGoal ?? (snap ? null : dayNow(data, date).kcalGoal) : null;
       const registered = eaten.length || freeHere;
       const actual = consumed + sumOn(free, date);
       let off = null;

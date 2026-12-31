@@ -21,6 +21,37 @@
   const items = (list, w) => arr(list, w).forEach((i) => { obj(i, w); str(i.id, w); str(i.foodId, w); num(i.qty, `${w} quantidade`); unit(i.unit); });
   const nutrients = (x, w) => N.KEYS.forEach((k) => num(x[k], `${w} ${k}`));
 
+  /** Refeições de todos os dias (ou da dieta única, em dados antigos). */
+  const planMeals = (data) => (data.week ? data.week.flat() : data.meals);
+
+  /** Dados antigos tinham uma só dieta: ela é copiada para os sete dias.
+   *  Os ids das refeições se repetem entre os dias de propósito, para o histórico continuar ligado a elas. */
+  function migrate(data) {
+    if (data.week) return false;
+    data.week = Array.from({ length: 7 }, () => U.clone(data.meals));
+    delete data.meals;
+    MC.library.addMeasures(data);
+    return true;
+  }
+
+  /* ---------- Copiar e colar ---------- */
+  /** Cópia independente de uma refeição, com a identificação pedida. */
+  function adopt(meal, id) {
+    const map = {};
+    const options = meal.options.map((o) => {
+      map[o.id] = U.uid('o');
+      return { ...U.clone(o), id: map[o.id], items: o.items.map((i) => ({ ...i, id: U.uid('it') })) };
+    });
+    return { ...U.clone(meal), id, options, defaultOptionId: map[meal.defaultOptionId] || options[0].id, demo: false };
+  }
+  /** Trocas "só neste dia" ainda não consumidas deixam de valer quando o plano daquele dia é substituído. */
+  function dropSwaps(data, weekday, ids, today) {
+    Object.entries(data.days).forEach(([date, day]) => {
+      if (date < today || U.weekday(date) !== weekday) return;
+      ids.forEach((id) => { if (day.meals[id] && !day.meals[id].consumed) delete day.meals[id]; });
+    });
+  }
+
   /** Lança Error com mensagem legível se a estrutura não for válida. */
   function validate(data) {
     obj(data, 'dados');
@@ -31,7 +62,8 @@
       obj(f, 'alimento'); str(f.id, 'alimento'); str(f.name, 'nome do alimento'); nutrients(f, f.name);
       Object.entries(obj(f.measures, 'medidas')).forEach(([u, m]) => { unit(u); num(m && m.g, `medida de ${f.name}`); if (m.label !== undefined) str(m.label, `medida de ${f.name}`); });
     });
-    arr(data.meals, 'refeições').forEach((m) => {
+    if (data.week !== undefined && (!Array.isArray(data.week) || data.week.length !== 7)) fail('dieta semanal: eram esperados 7 dias');
+    (data.week !== undefined ? data.week.flatMap((day) => arr(day, 'dia da dieta')) : arr(data.meals, 'refeições')).forEach((m) => {
       obj(m, 'refeição'); str(m.id, 'refeição'); str(m.name, 'nome da refeição'); str(m.time, 'horário');
       const opts = arr(m.options, 'opções');
       if (!opts.length) fail(`refeição ${m.name} sem opções`);
@@ -120,6 +152,7 @@
         if (!raw) {
           meta = { schema: SCHEMA, activeUserId: 'u1', users: [{ id: 'u1', name: 'Eu' }] };
           data = MC.seed.demo();
+          migrate(data);
           write(userKey('u1'), data);
           write(META, meta);
           return;
@@ -127,6 +160,11 @@
         meta = JSON.parse(raw);
         const stored = backend.getItem(userKey(meta.activeUserId));
         data = stored ? validate(JSON.parse(stored)) : MC.seed.empty();
+        if (migrate(data) && stored) {
+          // Guarda os dados exatamente como estavam antes da dieta por dia.
+          try { backend.setItem(`meucutting:antes-semana:${meta.activeUserId}`, stored); } catch { /* sem espaço: segue */ }
+          write(userKey(meta.activeUserId), data);
+        }
       },
       rawDump() {
         const out = {};
@@ -171,7 +209,33 @@
         MC.adherence.snapshot(next, today);
         if (JSON.stringify(next) !== JSON.stringify(data)) this.update((d) => { d.adherence = next.adherence; });
       },
-      replace(next) { write(userKey(meta.activeUserId), next); data = next; },
+      replace(next) { migrate(next); write(userKey(meta.activeUserId), next); data = next; },
+
+      /* ----- Dieta por dia da semana ----- */
+      mealsFor(date) { return data.week[U.weekday(date)]; },
+
+      /** Substitui a dieta de um dia pela copiada. A origem não muda. */
+      pasteDay(meals, weekday, today = U.iso()) {
+        this.update((d) => {
+          const old = d.week[weekday], free = [...old];
+          // Refeição equivalente (mesmo id ou nome) herda o id, para o que já foi marcado continuar ligado.
+          const take = (test) => { const i = free.findIndex(test); return i < 0 ? null : free.splice(i, 1)[0].id; };
+          const ids = meals.map((m) => take((x) => x.id === m.id));
+          meals.forEach((m, i) => { ids[i] = ids[i] || take((x) => N.normalize(x.name) === N.normalize(m.name)); });
+          d.week[weekday] = meals.map((m, i) => adopt(m, ids[i] || U.uid('m')));
+          dropSwaps(d, weekday, new Set([...old, ...d.week[weekday]].map((m) => m.id)), today);
+        });
+      },
+      /** Cola uma refeição: nova (replaceId vazio) ou no lugar de outra. */
+      pasteMeal(meal, weekday, { replaceId = '', name = meal.name, time = meal.time } = {}, today = U.iso()) {
+        this.update((d) => {
+          const list = d.week[weekday];
+          const i = replaceId ? list.findIndex((m) => m.id === replaceId) : -1;
+          if (replaceId && i < 0) fail('A refeição a substituir não existe mais.');
+          const next = { ...adopt(meal, replaceId || U.uid('m')), name, time };
+          if (i < 0) list.push(next); else { list[i] = next; dropSwaps(d, weekday, [replaceId], today); }
+        });
+      },
 
       /* ----- Consultas do dia ----- */
       day(date) { return data.days[date] || { meals: {}, water: [], cardio: [], strength: [], weight: null }; },
@@ -189,7 +253,7 @@
         return { option, items: list, ...N.calcItems(list, data.foods), optionName: e.label || (e.items ? `${option.name} (com troca)` : option.name), consumed: false, changed };
       },
       setConsumed(date, mealId, value) {
-        const meal = data.meals.find((m) => m.id === mealId);
+        const meal = this.mealsFor(date).find((m) => m.id === mealId);
         const current = meal && this.mealOn(date, meal);
         if (value && current && (current.total.invalid || !current.items.length)) fail('Refeição vazia ou com item inválido. Corrija antes de marcar.');
         this.update((d) => {
@@ -240,7 +304,7 @@
           .map((x) => ({ ...x, kcal: N.stepsKcal(x.steps, x.weight || weight) }));
         return { start, list, total: list.reduce((s, x) => s + x.steps, 0), kcal: list.reduce((s, x) => s + (x.kcal || 0), 0), missing: list.some((x) => x.kcal === null) };
       },
-      planned(date) { return N.sum(data.meals.map((m) => this.mealOn(date, m).total)); },
+      planned(date) { return N.sum(this.mealsFor(date).map((m) => this.mealOn(date, m).total)); },
       water: (day) => day.water.reduce((s, w) => s + w.ml, 0),
       cardioMin: (day) => day.cardio.reduce((s, c) => s + c.minutes, 0),
 
@@ -274,18 +338,19 @@
       },
 
       hasDemo() {
-        return data.foods.some((f) => f.demo) || data.meals.some((m) => m.demo) ||
+        return data.foods.some((f) => f.demo) || planMeals(data).some((m) => m.demo) ||
           Object.values(data.days).some((d) => d.weightDemo || [...d.water, ...d.cardio, ...d.strength].some((x) => x.demo) || Object.values(d.meals).some((e) => e.consumed?.demo));
       },
       /** Remove só o que é demonstrativo; preserva o que o usuário criou ou editou. */
       removeDemo() {
         this.update((d) => {
-          d.meals = d.meals.filter((m) => !m.demo);
+          d.week = d.week.map((list) => list.filter((m) => !m.demo));
+          const inPlan = (date, id) => d.week[U.weekday(date)].some((m) => m.id === id);
           // Refeições demo removidas deixam de ser cobradas na adesão.
-          Object.values(d.adherence?.days || {}).forEach((day) => { day.meals = day.meals.filter((x) => d.meals.some((m) => m.id === x.id)); });
-          const used = new Set(d.meals.flatMap((m) => m.options.flatMap((o) => o.items.map((i) => i.foodId))));
-          Object.values(d.days).forEach((day) => Object.entries(day.meals).forEach(([id, e]) => {
-            if (d.meals.some((m) => m.id === id)) (e.items || []).forEach((i) => used.add(i.foodId));
+          Object.entries(d.adherence?.days || {}).forEach(([date, day]) => { day.meals = day.meals.filter((x) => inPlan(date, x.id)); });
+          const used = new Set(d.week.flat().flatMap((m) => m.options.flatMap((o) => o.items.map((i) => i.foodId))));
+          Object.entries(d.days).forEach(([date, day]) => Object.entries(day.meals).forEach(([id, e]) => {
+            if (inPlan(date, id)) (e.items || []).forEach((i) => used.add(i.foodId));
           }));
           d.foods = d.foods.filter((f) => !f.demo || used.has(f.id));
           Object.entries(d.days).forEach(([date, day]) => {
@@ -293,7 +358,7 @@
             if (day.weightDemo) { day.weight = null; delete day.weightDemo; }
             Object.entries(day.meals).forEach(([id, e]) => {
               if (e.consumed?.demo) e.consumed = null;
-              if (!d.meals.some((m) => m.id === id) && !e.consumed) delete day.meals[id];
+              if (!inPlan(date, id) && !e.consumed) delete day.meals[id];
             });
             if (!Object.keys(day.meals).length && !day.water.length && !day.cardio.length && !day.strength.length && day.weight === null) delete d.days[date];
           });
@@ -303,5 +368,5 @@
     return store;
   }
 
-  MC.storage = { createStore, validate, META, userKey };
+  MC.storage = { createStore, validate, migrate, META, userKey };
 })(typeof window !== 'undefined' ? window : globalThis);

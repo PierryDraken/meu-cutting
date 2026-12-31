@@ -26,7 +26,7 @@
           <button data-action="remove-demo" ${MC.store.hasDemo() ? '' : 'disabled'}>Remover dados demonstrativos</button>
           <button data-action="load-demo">Recarregar demonstração</button></section>
         <section class="card stack"><h2>Zona de risco</h2><button class="danger" data-action="wipe">Apagar todos os dados</button></section>
-        <section class="card span-all small muted">Nutrientes dos alimentos DEMO: TACO 4ª ed. (NEPA/UNICAMP), conferidos em reproduções online. Pesos de medidas caseiras são estimativas. As metas iniciais são ilustrativas e não são recomendação nutricional.</section>
+        <section class="card span-all small muted">Biblioteca: TACO 4ª ed. (NEPA/UNICAMP, 2011) e, para itens que ela não traz, TBCA (USP/FoRC), obtidos de compilação de terceiros. Carboidratos: na TACO incluem a fibra; na TBCA são os disponíveis (sem fibra). Medidas caseiras: IBGE (POF, Tabela de Medidas Referidas), médias aproximadas. As metas iniciais são ilustrativas e não são recomendação nutricional.</section>
       </div>`;
     },
     changes: {
@@ -35,7 +35,7 @@
         if (!file) return;
         file.text().then((text) => {
           const b = MC.store.parseBackup(text);
-          ui.confirm(`Substituir os dados atuais por este backup (${b.data.meals.length} refeições, ${Object.keys(b.data.days).length} dias)?`, () => MC.store.restore(text), 'Restaurar');
+          ui.confirm(`Substituir os dados atuais por este backup (${(b.data.week ? b.data.week.flat() : b.data.meals).length} refeições, ${Object.keys(b.data.days).length} dias)?`, () => MC.store.restore(text), 'Restaurar');
         }).catch((e) => ui.toast(e.message));
         el.value = '';
       },
