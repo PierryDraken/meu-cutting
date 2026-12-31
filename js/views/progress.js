@@ -21,23 +21,25 @@
 
   const cell = (v, dec = 0) => (v === null ? '—' : U.fmt(v, dec));
 
-  MC.views.progress = {
-    title: 'Evolução',
+  const TABS = [['peso', 'Evolução do Peso'], ['relatorio', 'Relatório Semanal'], ['metas', 'Metas e histórico']];
+  let tab = 'peso';
+
+  const page = {
     render() {
       const s = MC.store, g = s.data.goals;
-      const dates = Object.keys(s.data.days).sort().reverse().filter((d) => {
-        const x = s.data.days[d];
-        return s.consumed(d).count || x.water.length || x.cardio.length || x.strength.length || x.weight !== null;
+      const weights = MC.report.weights(s.data), byDate = new Map(weights.map((x) => [x.date, x.kg])); // no mesmo dia, vale a última
+      const last = weights[weights.length - 1];
+      const dates = [...new Set([...Object.keys(s.data.days), ...byDate.keys()])].sort().reverse().filter((d) => {
+        const x = s.day(d);
+        return s.consumed(d).count || x.water.length || x.cardio.length || x.strength.length || byDate.has(d);
       });
-      const weights = dates.filter((d) => s.data.days[d].weight !== null);
-      const demoDays = dates.some((d) => Object.values(s.data.days[d].meals).some((e) => e.consumed?.demo));
-      const today = s.day(U.iso()).weight;
-      return `<div class="head"><h1>Evolução</h1><div class="row"><button data-action="weight">Registrar peso</button><button class="primary" data-action="goals">Editar metas</button></div></div>
-      <div class="stack">
+      const demoDays = dates.some((d) => Object.values(s.day(d).meals).some((e) => e.consumed?.demo));
+      const today = byDate.get(U.iso()) ?? null;
+      return `<div class="stack">
         ${demoDays ? '<div class="notice">O histórico inclui registros <strong>demonstrativos</strong> (fictícios).</div>' : ''}
         <section class="card"><header><h2>Metas diárias${ui.demo(g.demo)}</h2></header>
           <div class="num">${U.fmt(g.kcal)} kcal · P ${U.fmt(g.p)} g · C ${U.fmt(g.c)} g · G ${U.fmt(g.f)} g · Água ${U.fmt(g.water)} ml · Cardio ${U.fmt(g.cardio)} min · Musculação ${U.fmt(g.strength)}×/semana${g.weight ? ` · Peso-alvo ${U.fmt(g.weight, 1)} kg` : ''}</div>
-          <div class="small muted">${weights.length ? `Último peso: ${U.fmt(s.data.days[weights[0]].weight, 1)} kg (${U.fmtDate(weights[0])})${g.weight ? `, ${U.fmt(Math.abs(s.data.days[weights[0]].weight - g.weight), 1)} kg de diferença para o alvo` : ''}` : 'Nenhum peso registrado.'}${today !== null ? ' · Peso de hoje já registrado.' : ''}</div></section>
+          <div class="small muted">${last ? `Último peso: ${U.fmt(last.kg, 1)} kg (${U.fmtDate(last.date)})${g.weight ? `, ${U.fmt(Math.abs(last.kg - g.weight), 1)} kg de diferença para o alvo` : ''}` : 'Nenhum peso registrado.'}${today !== null ? ' · Peso de hoje já registrado.' : ''}</div></section>
         <section class="card"><header><h2>Calorias — últimos 14 dias</h2></header>${chart()}</section>
         <section class="card"><header><h2>Médias semanais</h2></header>
           <div class="table-wrap"><table><thead><tr><th>Semana de</th><th>Dias c/ refeição</th><th>kcal</th><th>P (g)</th><th>C (g)</th><th>G (g)</th><th>Água (ml)</th><th>Cardio total (min)</th><th>Treinos de musculação</th><th>Peso (kg)</th></tr></thead>
@@ -46,28 +48,14 @@
         <section class="card"><header><h2>Histórico (últimos 30 dias com registro)</h2></header>
           <div class="table-wrap"><table><thead><tr><th>Data</th><th>kcal</th><th>P</th><th>C</th><th>G</th><th>Água</th><th>Cardio</th><th>Treinos</th><th>Peso</th><th></th></tr></thead>
           <tbody>${dates.slice(0, 30).map((d) => {
-            const x = s.data.days[d], c = s.consumed(d);
+            const x = s.day(d), c = s.consumed(d);
             return `<tr><td>${U.fmtDate(d, { weekday: 'short', day: '2-digit', month: '2-digit' })}</td>${['kcal', 'p', 'c', 'f'].map((k) => `<td>${c.count ? U.fmt(c[k]) : '—'}</td>`).join('')}
-              <td>${U.fmt(s.water(x))}</td><td>${U.fmt(s.cardioMin(x))}</td><td>${s.sessions(x)}</td><td>${cell(x.weight, 1)}</td><td><button class="sm" data-action="open" data-date="${d}">Abrir</button></td></tr>`;
+              <td>${U.fmt(s.water(x))}</td><td>${U.fmt(s.cardioMin(x))}</td><td>${s.sessions(x)}</td><td>${cell(byDate.get(d) ?? null, 1)}</td><td><button class="sm" data-action="open" data-date="${d}">Abrir</button></td></tr>`;
           }).join('') || '<tr><td colspan="10">Sem registros.</td></tr>'}</tbody></table></div></section>
       </div>`;
     },
     actions: {
       open: (el) => { MC.state.date = el.dataset.date; location.hash = 'resumo'; },
-      weight: () => ui.form({
-        title: 'Peso corporal',
-        fields: [
-          { name: 'date', label: 'Data', type: 'date', value: MC.state.date, required: true },
-          { name: 'weight', label: 'Peso (kg) — vazio apaga', type: 'number', value: MC.store.day(MC.state.date).weight },
-        ],
-        onChange(form, changed) {
-          if (changed === 'date') { const w = MC.store.day(form.elements.date.value).weight; form.elements.weight.value = w === null ? '' : String(w).replace('.', ','); }
-        },
-        onSubmit: (v) => {
-          if (v.weight !== null && !(v.weight >= 20 && v.weight <= 400)) throw new Error('Informe um peso entre 20 e 400 kg.');
-          MC.store.update((d) => { const day = MC.store.ensureDay(d, v.date); day.weight = v.weight; delete day.weightDemo; });
-        },
-      }),
       goals: () => {
         const g = MC.store.data.goals;
         const f = (name, label) => ({ name, label, type: 'number', value: g[name], required: name !== 'weight' });
@@ -78,5 +66,22 @@
         });
       },
     },
+  };
+
+  MC.views.progress = {
+    title: 'Evolução',
+    /** Abre uma aba específica (usado por outras telas). */
+    show(name) {
+      tab = name;
+      if (location.hash === '#evolucao') { MC.app.render(); window.scrollTo(0, 0); } else location.hash = 'evolucao';
+    },
+    render() {
+      const head = tab === 'relatorio' ? '' : '<div class="row"><button class="primary" data-action="w-add">+ Registrar peso</button><button data-action="goals">Editar metas</button></div>';
+      return `<div class="head"><h1>Evolução</h1>${head}</div>
+        <div class="row" style="margin-bottom:12px">${TABS.map(([k, l]) => `<button aria-pressed="${tab === k}" data-action="p-tab" data-tab="${k}">${l}</button>`).join('')}</div>
+        ${tab === 'peso' ? MC.weight.render() : tab === 'relatorio' ? MC.reportView.render() : page.render()}`;
+    },
+    afterRender() { MC.weight.draw(); },
+    actions: { 'p-tab': (el) => { tab = el.dataset.tab; MC.app.render(); }, ...page.actions, ...MC.weight.actions, ...MC.reportView.actions },
   };
 })();

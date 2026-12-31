@@ -44,7 +44,7 @@
       export: () => { download(`meu-cutting-backup-${U.iso()}.json`, MC.store.exportJSON()); ui.toast('Backup gerado'); },
       'remove-demo': () => ui.confirm('Remover os dados demonstrativos?', () => MC.store.removeDemo(), 'Remover'),
       'load-demo': () => ui.confirm('Isso SUBSTITUI todos os seus dados pela demonstração. Exporte um backup antes.', () => MC.store.replace(MC.seed.demo()), 'Substituir'),
-      wipe: () => ui.confirm('Apagar refeições, alimentos, histórico e metas? Não há como desfazer.', () => MC.store.replace({ ...MC.seed.empty(), goals: MC.seed.goals(true) }), 'Apagar tudo'),
+      wipe: () => ui.confirm('Apagar refeições, alimentos, histórico, pesagens, relatórios e metas? Não há como desfazer.', () => MC.store.replace({ ...MC.seed.empty(), goals: MC.seed.goals(true) }), 'Apagar tudo'),
     },
   };
 })();

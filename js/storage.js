@@ -26,13 +26,26 @@
 
   /** Dados antigos tinham uma só dieta: ela é copiada para os sete dias.
    *  Os ids das refeições se repetem entre os dias de propósito, para o histórico continuar ligado a elas. */
-  function migrate(data) {
+  function migrateWeek(data) {
     if (data.week) return false;
     data.week = Array.from({ length: 7 }, () => U.clone(data.meals));
     delete data.meals;
     MC.library.addMeasures(data);
     return true;
   }
+  /** O peso ficava dentro de cada dia (um por data): passa para a lista de pesagens. */
+  function migrateWeights(data) {
+    if (data.weights) return false;
+    data.weights = Object.keys(data.days).sort().filter((d) => data.days[d].weight !== null && data.days[d].weight !== undefined).map((date) => {
+      const day = data.days[date];
+      const entry = { id: `peso_${date}`, date, kg: day.weight, note: '', ...(day.weightDemo ? { demo: true } : {}) };
+      day.weight = null;
+      delete day.weightDemo;
+      return entry;
+    });
+    return true;
+  }
+  const migrate = (data) => [migrateWeek(data), migrateWeights(data)].some(Boolean);
 
   /* ---------- Copiar e colar ---------- */
   /** Cópia independente de uma refeição, com a identificação pedida. */
@@ -70,6 +83,21 @@
       opts.forEach((o) => { str(o.id, 'opção'); str(o.name, 'nome da opção'); items(o.items, 'item'); });
       str(m.defaultOptionId, 'opção padrão');
     });
+    // Opcionais: pesagens e registro dos relatórios.
+    if (data.weights !== undefined) {
+      arr(data.weights, 'pesagens').forEach((x) => {
+        obj(x, 'pesagem'); str(x.id, 'pesagem'); num(x.kg, 'peso da pesagem');
+        if (typeof x.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) fail('pesagem: data inválida');
+        if (typeof x.note !== 'string' || x.note.length > 500) fail('pesagem: observação inválida');
+      });
+    }
+    if (data.reports !== undefined) {
+      const r = obj(data.reports, 'relatórios');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(r.since)) fail('relatórios: data inválida');
+      Object.entries(obj(r.days, 'relatórios')).forEach(([date, d]) => {
+        obj(d, date); num(d.kcal, `planejado de ${date}`); optNum(d.daily, `gasto de ${date}`); arr(d.meals, date).forEach((id) => str(id, date));
+      });
+    }
     // Opcionais: passos e metas semanais (backups antigos não têm).
     if (data.steps !== undefined) {
       arr(data.steps, 'passos').forEach((x) => {
@@ -142,6 +170,22 @@
     let meta, data;
     const write = (k, v) => backend.setItem(k, JSON.stringify(v));
 
+    /** Guarda, por dia, o que o relatório não pode recalcular depois: plano e gasto estimado.
+     *  Dias passados não mudam; hoje e o resto da semana acompanham o que está salvo. */
+    function snapshotReports(today) {
+      const thisWeek = U.weekStart(today), end = U.addDays(thisWeek, 6);
+      const r = (data.reports = data.reports || { since: thisWeek, days: {} });
+      const daily = N.energy(data.energy)?.daily ?? null;
+      let date = r.since;
+      for (let i = 0; date <= end && i < 3700; i++, date = U.addDays(date, 1)) {
+        const old = r.days[date];
+        if (date >= today || !old) {
+          const plan = store.planned(date);
+          r.days[date] = { kcal: plan.kcal, meals: store.mealsFor(date).map((m) => m.id), daily };
+        } else if (old.daily === null && date >= thisWeek) old.daily = daily;
+      }
+    }
+
     const store = {
       get data() { return data; },
       get user() { return meta.users.find((u) => u.id === meta.activeUserId); },
@@ -160,9 +204,10 @@
         meta = JSON.parse(raw);
         const stored = backend.getItem(userKey(meta.activeUserId));
         data = stored ? validate(JSON.parse(stored)) : MC.seed.empty();
+        const before = !data.week ? 'semana' : !data.weights ? 'peso' : null;
         if (migrate(data) && stored) {
-          // Guarda os dados exatamente como estavam antes da dieta por dia.
-          try { backend.setItem(`meucutting:antes-semana:${meta.activeUserId}`, stored); } catch { /* sem espaço: segue */ }
+          // Guarda os dados exatamente como estavam antes da mudança de formato.
+          try { backend.setItem(`meucutting:antes-${before}:${meta.activeUserId}`, stored); } catch { /* sem espaço: segue */ }
           write(userKey(meta.activeUserId), data);
         }
       },
@@ -180,6 +225,7 @@
         const before = U.clone(data);
         try {
           fn(data);
+          snapshotReports(U.iso());
           write(userKey(meta.activeUserId), data);
         } catch (e) { data = before; throw e; }
       },
@@ -208,6 +254,15 @@
         const next = U.clone(data);
         MC.adherence.snapshot(next, today);
         if (JSON.stringify(next) !== JSON.stringify(data)) this.update((d) => { d.adherence = next.adherence; });
+      },
+      /** Atualiza o registro dos relatórios (virada de dia ou de semana). Só grava se algo mudou. */
+      syncReports(today = U.iso()) {
+        const before = JSON.stringify(data.reports);
+        const old = data.reports && U.clone(data.reports);
+        try {
+          snapshotReports(today);
+          if (JSON.stringify(data.reports) !== before) write(userKey(meta.activeUserId), data);
+        } catch (e) { data.reports = old; throw e; }
       },
       replace(next) { migrate(next); write(userKey(meta.activeUserId), next); data = next; },
 
@@ -317,18 +372,19 @@
       /** Médias por semana (seg–dom), calculadas só sobre dias que têm registro. */
       weekly() {
         const weeks = {};
+        const blank = () => ({ food: [], water: [], weight: [], cardio: 0, strength: 0 });
         Object.keys(data.days).sort().forEach((date) => {
           const day = data.days[date];
-          const w = (weeks[U.weekStart(date)] ||= { food: [], water: [], weight: [], cardio: 0, strength: 0 });
+          const w = (weeks[U.weekStart(date)] ||= blank());
           const c = this.consumed(date);
           if (c.count) w.food.push(c);
           if (day.water.length) w.water.push(this.water(day));
-          if (day.weight !== null) w.weight.push(day.weight);
           w.cardio += this.cardioMin(day);
           w.strength += this.sessions(day);
         });
+        (data.weights || []).forEach((x) => (weeks[U.weekStart(x.date)] ||= blank()).weight.push(x.kg));
         const avg = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
-        return Object.entries(weeks).reverse()
+        return Object.entries(weeks).sort((a, b) => b[0].localeCompare(a[0]))
           .map(([start, w]) => ({
             start, foodDays: w.food.length,
             kcal: avg(w.food.map((x) => x.kcal)), p: avg(w.food.map((x) => x.p)), c: avg(w.food.map((x) => x.c)), f: avg(w.food.map((x) => x.f)),
@@ -339,11 +395,15 @@
 
       hasDemo() {
         return data.foods.some((f) => f.demo) || planMeals(data).some((m) => m.demo) ||
-          Object.values(data.days).some((d) => d.weightDemo || [...d.water, ...d.cardio, ...d.strength].some((x) => x.demo) || Object.values(d.meals).some((e) => e.consumed?.demo));
+          (data.weights || []).some((x) => x.demo) || Object.values(data.days).some((d) => [...d.water, ...d.cardio, ...d.strength].some((x) => x.demo) || Object.values(d.meals).some((e) => e.consumed?.demo));
       },
       /** Remove só o que é demonstrativo; preserva o que o usuário criou ou editou. */
       removeDemo() {
         this.update((d) => {
+          d.weights = d.weights.filter((x) => !x.demo);
+          // A semana atual volta a ser registrada sem o plano de demonstração; semanas encerradas não mudam.
+          const monday = U.weekStart(U.iso());
+          Object.keys(d.reports?.days || {}).filter((x) => x >= monday).forEach((x) => delete d.reports.days[x]);
           d.week = d.week.map((list) => list.filter((m) => !m.demo));
           const inPlan = (date, id) => d.week[U.weekday(date)].some((m) => m.id === id);
           // Refeições demo removidas deixam de ser cobradas na adesão.
@@ -355,7 +415,6 @@
           d.foods = d.foods.filter((f) => !f.demo || used.has(f.id));
           Object.entries(d.days).forEach(([date, day]) => {
             ['water', 'cardio', 'strength'].forEach((k) => (day[k] = day[k].filter((x) => !x.demo)));
-            if (day.weightDemo) { day.weight = null; delete day.weightDemo; }
             Object.entries(day.meals).forEach(([id, e]) => {
               if (e.consumed?.demo) e.consumed = null;
               if (!inPlan(date, id) && !e.consumed) delete day.meals[id];

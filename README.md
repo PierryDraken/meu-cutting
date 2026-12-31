@@ -83,6 +83,8 @@ Em **Dieta → Meus alimentos**:
 | Trocas → Trocar só neste dia → avance um dia | o outro dia segue o plano |
 | Treino → registrar cardio e um treino | aparecem no Resumo |
 | Evolução → Editar metas e Registrar peso | gráfico, médias e histórico atualizam |
+| Evolução do Peso → trocar o período, editar e excluir uma pesagem | gráfico e médias acompanham |
+| Relatório Semanal sem marcar refeições | "Dados incompletos"; o planejado não vira consumido |
 | Dados → Exportar → Apagar tudo → Restaurar | tudo volta |
 
 Testes automáticos: abra `tests/tests.html` ou rode `node tests/run.js`.
@@ -95,6 +97,21 @@ Testes automáticos: abra `tests/tests.html` ou rode `node tests/run.js`.
 - Ao marcar "Comi", os valores são fotografados: mudar o plano depois não altera o histórico.
 - Calorias de cardio são só informativas.
 
+## Evolução do Peso
+Em **Evolução → Evolução do Peso**: peso, data e observação, com edição e exclusão, sem limite de registros. Pode haver mais de uma pesagem no mesmo dia; todas entram na média.
+- Média semanal (segunda a domingo) só com as pesagens existentes.
+- A comparação é com a semana imediatamente anterior. "Estabilidade" = diferença menor que 0,2 kg.
+- O peso registrado aqui não altera o peso usado em Gasto energético.
+- Os pesos antigos (um por dia) foram movidos para essa lista na primeira abertura. A cópia de antes fica em `meucutting:antes-peso:<usuário>` no navegador.
+
+## Relatório Semanal
+Em **Evolução → Relatório Semanal** (ou pelos botões no Resumo), com a lista das semanas anteriores.
+- "Registradas" = refeições marcadas como consumidas + refeições livres. Um dia é **completo** quando todas as refeições planejadas foram marcadas (ou trocadas por uma livre). Diferença e déficit com menos de 7 dias completos aparecem como parciais.
+- Gasto = Harris-Benedict de cada dia + calorias dos passos. O cardio não é somado. São estimativas.
+- O app guarda, por dia, o plano e o gasto calculado. Dias passados não mudam quando você altera a dieta, o perfil ou as metas. Registros feitos depois (refeição, peso, cardio, passos) continuam contando na semana deles.
+- Semanas anteriores a esta versão não têm plano nem gasto guardados, e o relatório informa isso. Na semana da atualização, os dias já passados usam o plano do momento da atualização.
+- A aderência é a mesma do Meu Perfil.
+
 ## Dados demonstrativos
 Marcados com **DEMO**. Nutrientes da TACO 4ª ed. (NEPA/UNICAMP), conferidos em reproduções online (tabelatacoonline.com.br; batata-doce em solufition.com.br). Pesos de medidas caseiras são estimativas. Metas e histórico são fictícios e não são recomendação nutricional.
 
@@ -106,6 +123,7 @@ js/util.js        datas, números, escape de HTML
 js/nutrition.js   cálculos (funções puras)
 js/seed.js        dados demonstrativos
 js/storage.js     LocalStorage, validação, backup
+js/report.js      médias de peso e relatório semanal
 js/ui.js          formulários e componentes
 js/views/*.js     uma tela por arquivo (foods.js = Meus alimentos)
 js/app.js         navegação, eventos e registro do service worker

@@ -298,7 +298,11 @@
     const s = MC.storage.createStore(store); s.load();
     ok(s.data.week.length === 7 && s.data.meals === undefined);
     s.data.week.forEach((d) => ok(JSON.stringify(d) === JSON.stringify(old.meals)));
-    ok(JSON.stringify(s.data.days) === JSON.stringify(old.days));
+    // O peso muda de lugar (dia → lista de pesagens); o resto de cada dia fica igual.
+    const noWeight = (days) => JSON.stringify(Object.entries(days).map(([d, x]) => [d, { ...x, weight: null, weightDemo: undefined }]));
+    ok(noWeight(s.data.days) === noWeight(old.days));
+    const before = Object.entries(old.days).filter(([, x]) => x.weight !== null).map(([d, x]) => `${d}:${x.weight}`).sort();
+    ok(before.length && s.data.weights.map((w) => `${w.date}:${w.kg}`).join() === before.join());
     ok(s.data.foods.some((f) => f.id === 'f_x'));
     ok(store.getItem('meucutting:antes-semana:u1') === raw);
     const arroz = s.data.foods.find((f) => f.id === 'd_arroz');
@@ -351,6 +355,92 @@
     const old = JSON.parse(a.exportJSON()); old.data = MC.seed.demo();
     b.restore(JSON.stringify(old));
     ok(b.data.week.length === 7 && b.data.week[6].length === 4);
+  });
+
+  /* ---------- Peso e relatório semanal ---------- */
+  const R = MC.report;
+  const weigh = (s, list) => s.update((d) => { d.weights = list.map(([date, kg], i) => ({ id: `w${i}`, date, kg, note: '' })); });
+
+  test('média semanal usa só as pesagens existentes, de segunda a domingo', () => {
+    const s = fresh();
+    weigh(s, [['2026-03-02', 80], ['2026-03-05', 81], ['2026-03-08', 82], ['2026-03-09', 79]]);
+    eq(R.weekWeights(s.data, '2026-03-02').avg, 81);
+    eq(R.weekWeights(s.data, '2026-03-09').avg, 79);
+    ok(R.weekWeights(s.data, '2026-03-16').avg === null);
+  });
+  test('comparação: diferença, percentual, tendência e semana sem vizinha', () => {
+    eq(R.compare(79, 80).diff, -1); eq(R.compare(79, 80).pct, -1.25);
+    ok(R.compare(79, 80).trend === 'loss' && R.compare(81, 80).trend === 'gain' && R.compare(80.1, 80).trend === 'stable' && R.compare(80.2, 80).trend === 'gain');
+    ok(R.compare(null, 80) === null && R.compare(80, null) === null);
+    const s = fresh();
+    weigh(s, [['2026-03-02', 80], ['2026-03-16', 78]]);
+    ok(R.weeklyWeights(s.data).every((w) => w.change === null));
+  });
+  test('períodos do gráfico', () => {
+    ok(R.periodStart('7d', '2026-03-10') === '2026-03-04');
+    ok(R.periodStart('30d', '2026-03-10') === '2026-02-09');
+    ok(R.periodStart('6m', '2026-08-31') === '2026-02-28');
+    ok(R.periodStart('1a', '2028-02-29') === '2027-02-28');
+    ok(R.periodStart('tudo', '2026-03-10') === '');
+  });
+  test('relatório: planejado não vira consumido; sem registros os dados ficam incompletos', () => {
+    const s = fresh(), monday = MC.util.weekStart(MC.util.iso());
+    s.update((d) => { d.days = {}; d.freeMeals = []; });
+    const r = R.week(s, monday);
+    ok(r.planned > 0 && r.registered === null && r.macros === null && r.balance === null && r.meals === 0);
+  });
+  test('relatório: semana completa calcula déficit; passos somam e cardio não', () => {
+    const s = fresh(), U = MC.util, today = U.iso(), monday = U.weekStart(today), sunday = U.addDays(monday, 6);
+    s.update((d) => {
+      d.energy = { sex: 'm', weight: 80, height: 180, age: 30, activity: 1.55 };
+      d.reports = undefined; d.days = {}; d.freeMeals = [];
+    });
+    const daily = MC.nutrition.energy(s.data.energy).daily;
+    for (let i = 0; i < 7; i++) s.mealsFor(U.addDays(monday, i)).forEach((m) => s.setConsumed(U.addDays(monday, i), m.id, true));
+    s.update((d) => {
+      d.steps = [{ id: 's', date: monday, steps: 10000, weight: 80 }];
+      s.ensureDay(d, monday).cardio.push({ id: 'c', type: 'Corrida', minutes: 60, kcal: 500 });
+    });
+    const r = R.week(s, monday, sunday);
+    ok(r.balance.full && r.balance.days === 7);
+    eq(r.hb, Math.round(daily * 7));
+    eq(r.expenditure, r.hb + r.stepsKcal); ok(r.stepsKcal > 0);
+    eq(r.balance.gap, r.balance.consumed - r.expenditure);
+    eq(r.balance.vsPlan, 0);
+    eq(r.cardio, 60);
+  });
+  test('relatório antigo não muda quando a dieta, o gasto e as metas mudam depois', () => {
+    const s = fresh(), U = MC.util, monday = U.weekStart(U.iso()), last = U.addDays(monday, -7);
+    s.update((d) => {
+      d.energy = { sex: 'm', weight: 80, height: 180, age: 30, activity: 1.55 };
+      d.weekGoals = { [last]: { cardio: 150, steps: 50000 } };
+      d.reports = { since: last, days: {} };
+    });
+    const before = R.week(s, last);
+    s.update((d) => { d.week = d.week.map(() => []); d.energy.weight = 120; });
+    s.setWeekGoal('cardio', 999);
+    const after = R.week(s, last);
+    ok(before.planned > 0 && before.hb > 0);
+    eq(after.planned, before.planned); eq(after.hb, before.hb); eq(after.cardioGoal, 150); eq(after.stepsGoal, 50000);
+    eq(R.week(s, monday).cardioGoal, 999);
+    ok(R.weeks(s.data).includes(last));
+  });
+  test('semana anterior ao recurso não é recalculada com o plano atual', () => {
+    const s = fresh(), r = R.week(s, '2020-01-06');
+    ok(r.planned === null && r.hb === null && r.expenditure === null);
+  });
+  test('backup leva pesagens e relatórios; backup antigo é migrado; dados inválidos são recusados', () => {
+    const a = fresh(), b = fresh();
+    weigh(a, [['2026-03-02', 80], ['2026-03-02', 80.4]]);
+    b.restore(a.exportJSON());
+    ok(JSON.stringify(a.data.weights) === JSON.stringify(b.data.weights) && JSON.stringify(a.data.reports) === JSON.stringify(b.data.reports));
+    const bad = JSON.parse(a.exportJSON()); bad.data.weights[0].date = 'ontem';
+    let failed = false; try { b.restore(JSON.stringify(bad)); } catch { failed = true; }
+    ok(failed && b.data.weights.length === 2);
+    const old = JSON.parse(a.exportJSON()); old.data = MC.seed.demo();
+    const n = Object.values(old.data.days).filter((x) => x.weight !== null).length;
+    b.restore(JSON.stringify(old));
+    eq(b.data.weights.length, n);
   });
 
   root.MC_TEST_RESULTS = results;

@@ -20,7 +20,7 @@
     const changed = view !== MC.views[ROUTES[route][0]];
     view = MC.views[ROUTES[route][0]];
     const y = window.scrollY;
-    try { MC.store.syncAdherence(); } catch (e) { console.warn('Adesão não salva:', e); }
+    try { MC.store.syncAdherence(); MC.store.syncReports(); } catch (e) { console.warn('Adesão ou relatório não salvos:', e); }
     document.getElementById('nav').innerHTML = `<div class="brand">Meu <span>Cutting</span></div>${Object.entries(ROUTES)
       .map(([r, [name, d]]) => `<a href="#${r}" ${r === route ? 'aria-current="page"' : ''}>${icon(d)}<span>${MC.views[name].title}</span></a>`).join('')}`;
     document.getElementById('banner').innerHTML = MC.store.hasDemo()
@@ -64,6 +64,14 @@
     });
     main.addEventListener('input', (e) => { const name = e.target.dataset.input; if (name) view.inputs[name](e.target); });
     window.addEventListener('hashchange', render);
+    // Gráficos são desenhados na largura atual: redesenha ao girar o celular ou redimensionar.
+    let width = window.innerWidth, resize;
+    window.addEventListener('resize', () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      clearTimeout(resize);
+      resize = setTimeout(() => view.afterRender?.(document.getElementById('view')), 150);
+    });
     // Outra aba alterou os dados: recarrega para não sobrescrever.
     window.addEventListener('storage', (e) => {
       if (e.key && !e.key.startsWith('meucutting:')) return;

@@ -117,6 +117,7 @@
           <div class="small muted" style="margin-top:6px">${left >= 0 ? `Restam ${U.fmt(left)} kcal` : `${U.fmt(-left)} kcal acima da meta`} · Planejado no dia: ${U.fmt(plan.kcal)} kcal · ${eaten.count} refeição(ões) marcada(s)</div>
           ${balance(date)}</section>
         ${adherenceCard(date)}
+        <section class="card"><header><h2>Peso e relatório</h2></header><div class="row"><button data-action="go-weight">Evolução do peso</button><button data-action="go-report">Relatório semanal</button></div></section>
         <div class="grid three">${macro('Proteínas', 'p')}${macro('Carboidratos', 'c')}${macro('Gorduras', 'f')}</div>
         <section class="card"><header><h2>Refeições</h2><a href="#dieta" class="small">Editar dieta</a></header>
           <ul class="list">${planRows.concat(orphans).join('') || '<li class="empty">Nenhuma refeição cadastrada. Comece em Dieta.</li>'}</ul></section>
@@ -132,6 +133,8 @@
       </div>`;
     },
     actions: {
+      'go-weight': () => MC.views.progress.show('peso'),
+      'go-report': () => MC.views.progress.show('relatorio'),
       'free-add': () => freeForm(),
       'free-edit': (el) => freeForm(MC.store.data.freeMeals.find((x) => x.id === el.dataset.id)),
       'free-del': (el) => ui.confirm('Excluir esta refeição livre?', () => MC.store.update((d) => { d.freeMeals = d.freeMeals.filter((x) => x.id !== el.dataset.id); })),
