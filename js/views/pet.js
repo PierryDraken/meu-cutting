@@ -67,7 +67,7 @@
           const got = s.unlocked.includes(r);
           return `<li class="reward ${got ? 'got' : ''}" data-days="${r.days}"><div><div>${got ? '✓' : '🔒'} ${r.name}</div><div class="small muted">${r.days} dias seguidos</div></div><span class="tag ${got ? 'ok' : 'est'}">${got ? 'Desbloqueada' : 'Bloqueada'}</span></li>`;
         }).join('')}</ul></section>
-        <div class="small muted">Cada dia usa a mesma adesão do Meu Perfil: refeições cumpridas, meta calórica e limite de refeições livres. Refeição livre que substitui uma planejada conta como cumprida. Dia sem refeição planejada não soma nem interrompe.</div></div>`;
+        <div class="small muted">Sequência, recorde e recompensas são da fase atual; os de fases anteriores ficam em Minhas Fases. Cada dia usa a mesma adesão do Meu Perfil: refeições cumpridas, meta calórica e limite de refeições livres. Refeição livre que substitui uma planejada conta como cumprida. Dia sem refeição planejada não soma nem interrompe.</div></div>`;
     },
     actions: { 'pet-name': () => nameForm() },
   };

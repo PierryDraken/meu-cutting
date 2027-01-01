@@ -121,12 +121,17 @@ No Resumo, toque em **Livre** na refeição, ou em **+ Adicionar refeição livr
 ## Mascote (aba Pet)
 - O dia vale com 80% de adesão ou mais (a mesma conta do Meu Perfil, aplicada ao dia) e é contado depois que termina. Precisa de perfil criado.
 - Dia sem refeição a avaliar não soma nem interrompe.
-- Recorde e recompensas (7, 15, 30, 60 e 100 dias seguidos) não diminuem.
+- Dentro de uma fase, recorde e recompensas (7, 15, 30, 60 e 100 dias seguidos) não diminuem. Uma fase nova começa um ciclo novo.
 
-## Minhas Fases
-- Uma fase por período; datas sobrepostas são recusadas. A duração inclui o primeiro e o último dia.
-- A fase encerra sozinha depois do término planejado, e o relatório é guardado. Se você registrar algo depois, use **Atualizar com registros feitos depois**.
-- Planejado e gasto só existem a partir da semana em que o Relatório Semanal passou a guardá-los.
+## Minhas Fases (ciclos)
+- **Criar não inicia.** A fase fica em "Não iniciadas" até você tocar em **Iniciar fase** e confirmar. A data de início efetiva é o dia da confirmação; a duração planejada é mantida.
+- Só uma fase fica ativa. Iniciar outra encerra e arquiva a atual.
+- **É arquivado:** pesagens, refeições consumidas e livres, musculação, cardio, passos, água, relatórios semanais, aderência e a sequência/recompensas do mascote. Os registros são movidos para o arquivo da fase (o que é anterior à primeira fase fica em "Registros sem fase").
+- **Continua:** alimentos, dieta, quantidades, substituições, perfil, metas, gasto energético e nome do mascote.
+- Na janela de confirmação você escolhe se os registros de hoje ficam na fase nova ou vão para a anterior.
+- Datas anteriores ao início da fase atual não aceitam novos registros. Fases arquivadas são só para consulta.
+- A fase ativa encerra sozinha depois do término planejado; os registros continuam ativos até você iniciar a próxima.
+- Fases em andamento criadas em versões anteriores continuam ativas. A atualização não arquiva nada.
 
 ## Cores das abas
 `js/theme.js` calcula um azul por aba a partir da quantidade de abas em `ROUTES` (`js/app.js`). Para criar uma aba, basta incluí-la em `ROUTES`: os tons são redistribuídos sozinhos. No celular a barra tem 5 colunas; com mais de 10 abas, ajuste `.nav` no CSS.
@@ -145,6 +150,7 @@ js/storage.js     LocalStorage, validação, backup
 js/report.js      médias de peso e relatório semanal
 js/pet.js         sequência e recompensas do mascote
 js/phases.js      fases e relatório final
+js/cycles.js      início de fase e arquivamento
 js/theme.js       um azul por aba
 js/ui.js          formulários e componentes
 js/views/*.js     uma tela por arquivo (foods.js = Meus alimentos)

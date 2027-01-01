@@ -45,7 +45,16 @@
     });
     return true;
   }
-  const migrate = (data) => [migrateWeek(data), migrateWeights(data)].some(Boolean);
+  /** Fases antigas começavam sozinhas: as que já tinham começado seguem iniciadas. Nada é arquivado aqui. */
+  function migratePhases(data) {
+    const old = (data.phases || []).filter((f) => f.startedAt === undefined);
+    old.forEach((f) => {
+      f.plannedStart = f.start;
+      f.startedAt = f.closedAt || f.start <= U.iso() ? f.start : null;
+    });
+    return old.length > 0;
+  }
+  const migrate = (data) => [migrateWeek(data), migrateWeights(data), migratePhases(data)].some(Boolean);
 
   /* ---------- Copiar e colar ---------- */
   /** Cópia independente de uma refeição, com a identificação pedida. */
@@ -151,11 +160,23 @@
         if (f.closedAt !== null && !day(f.closedAt)) fail('fase: data de encerramento inválida');
         optNum(f.startWeight, 'peso inicial da fase'); optNum(f.goalWeight, 'peso-meta');
         if (typeof f.objective !== 'string' || typeof f.notes !== 'string') fail('fase: texto inválido');
+        if (f.startedAt !== undefined && f.startedAt !== null && !day(f.startedAt)) fail('fase: data de início efetivo inválida');
         if (f.closedAt !== null) {
           const r = obj(f.report, 'relatório da fase');
           arr(r.points, 'relatório da fase'); arr(r.weeks, 'relatório da fase');
           ['food', 'activity', 'energy', 'weight'].forEach((k) => obj(r[k], 'relatório da fase'));
         }
+      });
+    }
+    // Opcional: ciclo atual e ciclos arquivados.
+    if (data.cycle !== undefined && !day(obj(data.cycle, 'ciclo').start)) fail('ciclo: data inválida');
+    if (data.archives !== undefined) {
+      arr(data.archives, 'arquivos de fases').forEach((a) => {
+        obj(a, 'arquivo'); str(a.id, 'arquivo');
+        if (!day(a.from) || !day(a.to)) fail('arquivo de fase: datas inválidas');
+        // Os registros arquivados passam pelas mesmas regras dos ativos.
+        ['days', 'adherence', 'reports'].forEach((k) => obj(a[k], 'arquivo de fase'));
+        validate(MC.cycles.viewData({ ...data, pet: undefined, phases: undefined, archives: undefined, cycle: undefined }, a));
       });
     }
     // Opcional: backups anteriores à calculadora não têm este campo.
@@ -191,8 +212,8 @@
   }
 
   /* ---------- Store ---------- */
-  function createStore(backend) {
-    let meta, data;
+  function createStore(backend, preset) {
+    let meta, data = preset;
     const write = (k, v) => backend.setItem(k, JSON.stringify(v));
 
     /** Guarda, por dia, o que o relatório não pode recalcular depois: plano e gasto estimado.
@@ -229,7 +250,7 @@
         meta = JSON.parse(raw);
         const stored = backend.getItem(userKey(meta.activeUserId));
         data = stored ? validate(JSON.parse(stored)) : MC.seed.empty();
-        const before = !data.week ? 'semana' : !data.weights ? 'peso' : null;
+        const before = !data.week ? 'semana' : !data.weights ? 'peso' : 'fases';
         if (migrate(data) && stored) {
           // Guarda os dados exatamente como estavam antes da mudança de formato.
           try { backend.setItem(`meucutting:antes-${before}:${meta.activeUserId}`, stored); } catch { /* sem espaço: segue */ }
@@ -250,6 +271,10 @@
         const before = U.clone(data);
         try {
           fn(data);
+          const from = data.cycle?.start;
+          if (from && MC.cycles.dates(data).some((d) => d < from)) {
+            fail(`Essa data é anterior à fase atual e está arquivada. Escolha a partir de ${U.fmtDate(from, { day: '2-digit', month: '2-digit', year: 'numeric' })}.`);
+          }
           snapshotReports(U.iso());
           write(userKey(meta.activeUserId), data);
         } catch (e) { data = before; throw e; }
@@ -475,5 +500,5 @@
     return store;
   }
 
-  MC.storage = { createStore, validate, migrate, META, userKey };
+  MC.storage = { createStore, validate, migrate, META, userKey, viewStore: (data) => createStore(null, data) };
 })(typeof window !== 'undefined' ? window : globalThis);

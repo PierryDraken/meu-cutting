@@ -68,12 +68,15 @@
     const data = store.data, end = U.addDays(start, 6), current = start === U.weekStart(today);
     const free = (data.freeMeals || []).filter((x) => inRange(x, start, end));
     const steps = (data.steps || []).filter((x) => inRange(x, start, end)).map((x) => ({ ...x, kcal: stepsKcalOf(data, x, current) }));
-    const days = Array.from({ length: 7 }, (_, i) => day(store, U.addDays(start, i), today, current));
+    const all = Array.from({ length: 7 }, (_, i) => day(store, U.addDays(start, i), today, current));
+    // Semana em que o ciclo começou (ou terminou): só os dias que pertencem a ele.
+    const from = data.cycle?.start, to = data.cycle?.end;
+    const days = all.filter((d) => (!from || d.date >= from) && (!to || d.date <= to));
     const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);
     const complete = days.filter((d) => d.complete);
-    const planned = days.every((d) => d.snap) ? Math.round(sum(days, (d) => d.snap.kcal)) : null;
+    const planned = days.length && days.every((d) => d.snap) ? Math.round(sum(days, (d) => d.snap.kcal)) : null;
     const hasDaily = (list) => list.every((d) => typeof d.snap?.daily === 'number');
-    const hb = hasDaily(days) ? Math.round(sum(days, (d) => d.snap.daily)) : null;
+    const hb = days.length && hasDaily(days) ? Math.round(sum(days, (d) => d.snap.daily)) : null;
     const stepsKcal = sum(steps, (x) => x.kcal || 0);
     const expenditure = hb === null ? null : hb + stepsKcal;
 
@@ -82,7 +85,7 @@
       const consumed = Math.round(sum(complete, (d) => d.kcal));
       const plan = complete.every((d) => d.snap) ? Math.round(sum(complete, (d) => d.snap.kcal)) : null;
       const spent = hasDaily(complete) ? Math.round(sum(complete, (d) => d.snap.daily)) + sum(complete, (d) => d.steps) : null;
-      balance = { days: complete.length, full: complete.length === 7, consumed, planned: plan, vsPlan: plan === null ? null : consumed - plan, spent, gap: spent === null ? null : consumed - spent };
+      balance = { days: complete.length, full: complete.length === days.length, consumed, planned: plan, vsPlan: plan === null ? null : consumed - plan, spent, gap: spent === null ? null : consumed - spent };
     }
 
     const w = weekWeights(data, start), prev = weekWeights(data, U.addDays(start, -7));
@@ -91,7 +94,7 @@
     const pct = (v, g) => (g ? Math.round((v / g) * 100) : null);
     const adherence = data.profile && MC.adherence.weeks(data).includes(start) ? MC.adherence.evaluateWeek(data, start, today) : null;
     return {
-      start, end, current, days, planned,
+      start, end, current, days, planned, cycleDays: days.length, cycleFrom: from > start ? from : null,
       registeredDays: days.filter((d) => d.registered).length,
       registered: days.some((d) => d.registered) ? Math.round(sum(days, (d) => d.kcal)) : null,
       macros: days.some((d) => d.eaten.count) ? Object.fromEntries(['p', 'c', 'f'].map((k) => [k, sum(days, (d) => d.eaten[k])])) : null,
@@ -112,8 +115,8 @@
       ...[data.freeMeals, data.steps, data.weights].flatMap((l) => (l || []).map((x) => x.date)),
       ...Object.keys(data.reports?.days || {}), ...Object.keys(data.adherence?.weeks || {}), today,
     ];
-    const now = U.weekStart(today);
-    return [...new Set(dates.map((d) => U.weekStart(d)))].filter((w) => w <= now).sort().reverse();
+    const now = U.weekStart(today), first = data.cycle ? U.weekStart(data.cycle.start) : '';
+    return [...new Set(dates.map((d) => U.weekStart(d)))].filter((w) => w <= now && w >= first).sort().reverse();
   }
 
   MC.report = { STABLE_KG, PERIODS, periodStart, weights, weekWeights, weeklyWeights, compare, day, week, weeks };

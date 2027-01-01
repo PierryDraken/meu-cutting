@@ -102,6 +102,7 @@
           <button class="sm" data-action="toggle" data-id="${U.esc(id)}" data-on="">Desfazer</button></li>`);
 
       return `<div class="head"><h1>Resumo do dia</h1>${ui.dateBar()}</div>
+      ${s.data.cycle && date < s.data.cycle.start ? '<div class="info">Esta data é anterior à fase atual. Os registros antigos estão em <a href="#fases">Minhas Fases</a>.</div>' : ''}
       <div class="grid">
         ${MC.petView.card()}
         <section class="card"><div class="muted small">Calorias consumidas</div>

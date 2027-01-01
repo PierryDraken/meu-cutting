@@ -150,3 +150,7 @@ label[hidden]{display:none}
 .list li.replaced h3{color:var(--accent)}
 /* Refeições do Resumo no celular: texto na largura toda, botões embaixo */
 @media (max-width:560px){.list.meals li{flex-wrap:wrap}.list.meals li>div:first-child{flex-basis:100%}}
+/* Fases e ciclos arquivados */
+h2.section{font-size:.85rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:4px 0 -4px}
+details.card>summary{cursor:pointer}
+details.card[open]>summary{margin-bottom:8px}

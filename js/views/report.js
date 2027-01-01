@@ -24,7 +24,7 @@
   function nutrition(r) {
     const b = r.balance;
     const incomplete = !b || !b.full;
-    return card('rep-food', 'Alimentação', `${bars([['Planejadas na semana', r.planned], ['Registradas (marcadas como consumidas + livres)', r.registered]])}
+    return card('rep-food', 'Alimentação', `${r.cycleFrom ? `<div class="small muted">Nesta semana contam só os dias da fase atual, a partir de ${U.fmtDate(r.cycleFrom)}.</div>` : ''}${bars([['Planejadas na semana', r.planned], ['Registradas (marcadas como consumidas + livres)', r.registered]])}
       <ul class="list small">${line('Calorias planejadas para a semana', kcal(r.planned), 'planned')}
         ${line('Calorias efetivamente registradas', r.registered === null ? 'sem registros' : kcal(r.registered), 'registered')}
         ${line(incomplete ? `Registrado − planejado (só ${b ? b.days : 0} dia(s) completo(s))` : 'Registrado − planejado', b && b.vsPlan !== null ? `${signed(b.vsPlan, 0)} kcal` : '—', 'diff')}
@@ -32,7 +32,7 @@
         ${line('Refeições registradas', r.meals, 'meals')}
         ${line('Refeições livres cadastradas', `${r.free}${r.free ? ` (${U.fmt(r.freeKcal)} kcal)` : ''}`, 'free')}</ul>
       ${r.substitutions.length ? `<div class="small"><strong>Substituições:</strong> ${r.substitutions.map((x) => `${U.fmtDate(x.date)} ${U.esc(x.replaces.mealName)} → ${U.esc(x.name)}`).join('; ')}</div>` : ''}
-      ${incomplete ? `<div class="info"><strong>Dados incompletos:</strong> ${b ? b.days : 0} de 7 dias com todas as refeições registradas (${r.registeredDays} com algum registro). A dieta planejada não é contada como consumida.</div>` : ''}
+      ${incomplete ? `<div class="info"><strong>Dados incompletos:</strong> ${b ? b.days : 0} de ${r.cycleDays} dias com todas as refeições registradas (${r.registeredDays} com algum registro). A dieta planejada não é contada como consumida.</div>` : ''}
       ${r.planned === null ? '<div class="small muted">O planejado desta semana não foi guardado na época (anterior ao relatório).</div>' : ''}
       ${r.free ? '<div class="small muted">Refeições livres entram nas calorias, mas não têm proteínas, carboidratos e gorduras.</div>' : ''}`);
   }
@@ -92,10 +92,12 @@
   }
 
   MC.reportView = {
+    /** Os quadros de uma semana, sem navegação (usado no histórico arquivado). */
+    cards: (r) => `<div class="grid two">${nutrition(r)}${energy(r)}${weight(r).replace(/<button[^>]*data-action="r-weight">[^<]*<\/button>/, '')}${activity(r)}${adherence(r)}</div>`,
     render() {
       const now = U.weekStart(U.iso()), start = view.week && view.week < now ? view.week : now;
       const r = R.week(MC.store, start);
-      return `<div class="stack"><section class="card"><div class="row between"><button class="sm" data-action="r-step" data-step="-7" aria-label="Semana anterior">‹</button>
+      return `<div class="stack"><section class="card"><div class="row between"><button class="sm" data-action="r-step" data-step="-7" aria-label="Semana anterior" ${MC.store.data.cycle && start <= U.weekStart(MC.store.data.cycle.start) ? 'disabled' : ''}>‹</button>
           <div style="text-align:center"><h2>${range(start)}</h2><div class="small muted">${r.current ? 'Semana atual (parcial)' : 'Semana encerrada'}</div></div>
           <button class="sm" data-action="r-step" data-step="7" aria-label="Próxima semana" ${r.current ? 'disabled' : ''}>›</button></div></section>
         <div class="grid two">${nutrition(r)}${energy(r)}${weight(r)}${activity(r)}${adherence(r)}</div>

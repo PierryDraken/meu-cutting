@@ -18,12 +18,10 @@
     return { planned, elapsed, left: planned - elapsed, pct: Math.round((elapsed / planned) * 100), upcoming: today < f.start };
   }
 
-  /** Recusa fases que ocupam os mesmos dias. */
+  /** Datas planejadas podem coincidir: só uma fase fica ativa, e ela é iniciada por confirmação. */
   function check(data, f) {
     if (f.end < f.start) throw new Error('A data final precisa ser depois do início.');
     if (length(f.start, f.end) > MAX_DAYS) throw new Error(`Uma fase pode ter no máximo ${MAX_DAYS} dias.`);
-    const other = (data.phases || []).find((x) => x.id !== f.id && f.start <= lastDay(x) && lastDay(f) >= x.start);
-    if (other) throw new Error(`As datas se sobrepõem à fase “${other.name}”. Encerre-a ou escolha outro período.`);
   }
 
   /** Relatório dos dias início..fim, com o plano, o gasto e as metas que valiam em cada dia. */
@@ -91,7 +89,7 @@
 
   /** Fases cujo término já passou são encerradas sozinhas. */
   function sync(store, today = U.iso()) {
-    (store.data.phases || []).filter((f) => !f.closedAt && f.end < today).forEach((f) => close(store, f.id, f.end, today));
+    (store.data.phases || []).filter((f) => f.startedAt && !f.closedAt && f.end < today).forEach((f) => close(store, f.id, f.end, today));
   }
 
   MC.phases = { TYPES, length, endFor, list, lastDay, progress, check, report, close, sync };

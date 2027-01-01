@@ -515,14 +515,12 @@
     const p = P.status(s.data, '2026-03-12');
     ok(p.current === 0 && p.best === 7 && p.unlocked.length === 1 && p.next.days === 15);
   });
-  test('fases: duração inclui os dois dias; sobreposição é recusada', () => {
+  test('fases: duração inclui os dois dias; datas planejadas podem coincidir', () => {
     eq(F.length('2026-03-02', '2026-03-29'), 28);
     ok(F.endFor('2026-03-02', 28) === '2026-03-29');
     const p = F.progress({ start: '2026-03-02', end: '2026-03-11' }, '2026-03-04');
     ok(p.elapsed === 3 && p.left === 7 && p.pct === 30);
-    let failed = false;
-    try { F.check({ phases: [{ id: 'a', name: 'A', start: '2026-03-02', end: '2026-03-11', closedAt: null }] }, { id: 'b', start: '2026-03-11', end: '2026-03-20' }); } catch { failed = true; }
-    ok(failed);
+    F.check({ phases: [{ id: 'a', name: 'A', start: '2026-03-02', end: '2026-03-11', closedAt: null }] }, { id: 'b', start: '2026-03-11', end: '2026-03-20' });
   });
   test('fase: relatório guardado não muda com dieta, meta, gasto e perfil novos', () => {
     const s = clean();
@@ -531,7 +529,7 @@
       d.reports = { since: '2026-03-02', days: {} };
       d.weekGoals = { '2026-03-02': { cardio: 140, steps: 70000 } };
       d.weights = [{ id: 'a', date: '2026-03-02', kg: 80, note: '' }, { id: 'b', date: '2026-03-08', kg: 79, note: '' }];
-      d.phases = [{ id: 'f', name: 'Cut', type: 'cutting', start: '2026-03-02', end: '2026-03-08', startWeight: null, goalWeight: 75, objective: '', notes: '', closedAt: null }];
+      d.phases = [{ id: 'f', name: 'Cut', type: 'cutting', start: '2026-03-02', end: '2026-03-08', startWeight: null, goalWeight: 75, objective: '', notes: '', closedAt: null, startedAt: '2026-03-02', plannedStart: '2026-03-02' }];
     });
     eat(s, '2026-03-02', 4);
     F.sync(s, '2026-03-09');
@@ -547,7 +545,7 @@
   test('backup leva substituições, pet e fases', () => {
     const a = clean(), b = fresh();
     swap(a, '2026-03-02', 1);
-    a.update((d) => { d.pet = { name: 'Brutus', best: 9, unlocked: [7] }; d.phases = [{ id: 'f', name: 'Bulk', type: 'bulking', start: '2026-03-02', end: '2026-04-02', startWeight: 70, goalWeight: null, objective: 'x', notes: '', closedAt: null }]; });
+    a.update((d) => { d.pet = { name: 'Brutus', best: 9, unlocked: [7] }; d.phases = [{ id: 'f', name: 'Bulk', type: 'bulking', start: '2026-03-02', end: '2026-04-02', startWeight: 70, goalWeight: null, objective: 'x', notes: '', closedAt: null, startedAt: null, plannedStart: '2026-03-02' }]; });
     b.restore(a.exportJSON());
     ok(['freeMeals', 'pet', 'phases'].every((k) => JSON.stringify(a.data[k]) === JSON.stringify(b.data[k])));
   });
@@ -562,6 +560,104 @@
     ok(T.palette(9)[4].ink !== T.palette(10)[4].ink);
   });
 
+  }
+
+  /* ---------- Ciclos ---------- */
+  {
+    const C = MC.cycles, U = MC.util, F = MC.phases, R = MC.report;
+    const today = U.iso(), ago = (n) => U.addDays(today, -n);
+    const phase = (id, extra = {}) => ({ id, name: id, type: 'cutting', start: today, end: U.addDays(today, 55), startWeight: null, goalWeight: null, objective: '', notes: '', closedAt: null, startedAt: null, plannedStart: today, ...extra });
+    /** Histórico de 20 dias: refeições, treino, cardio, água, passos, peso e uma livre. */
+    const history = () => {
+      const s = fresh();
+      s.update((d) => { d.days = {}; d.freeMeals = []; d.weights = []; d.steps = []; d.reports = { since: ago(20), days: {} }; d.profile = { name: 'T', goal: 'lose', freeLimit: 2, since: ago(20) }; d.phases = [phase('um'), phase('dois')]; d.pet = { name: 'Brutus', best: 0, unlocked: [] }; });
+      for (let n = 20; n >= 0; n--) s.mealsFor(ago(n)).forEach((m) => s.setConsumed(ago(n), m.id, true));
+      s.update((d) => {
+        const day = s.ensureDay(d, ago(3));
+        day.cardio.push({ id: 'c', type: 'Corrida', minutes: 30, kcal: 100 });
+        day.strength.push({ id: 't', name: 'Peito', muscles: 'Peito', notes: '' });
+        day.water.push({ id: 'a', ml: 500, time: '08:00' });
+        d.steps = [{ id: 'p', date: ago(2), steps: 9000, weight: 80 }];
+        d.weights = [{ id: 'w1', date: ago(15), kg: 82, note: '' }, { id: 'w2', date: ago(1), kg: 80, note: '' }];
+        d.freeMeals = [{ id: 'l', name: 'Pizza', date: ago(4), kcal: 700 }];
+      });
+      s.syncAdherence();
+      return s;
+    };
+    const all = (data) => [data, ...(data.archives || [])];
+    const total = (data, fn) => all(data).reduce((sum, d) => sum + fn(d), 0);
+    const meals = (d) => Object.values(d.days).reduce((s, x) => s + Object.values(x.meals).filter((e) => e.consumed).length, 0);
+
+    test('criar uma fase não a inicia nem arquiva nada', () => {
+      const s = history();
+      F.sync(s);
+      ok(!C.active(s.data) && !s.data.archives && s.data.phases.every((f) => !f.startedAt && !f.closedAt));
+    });
+    test('iniciar: move o acompanhamento para o arquivo, sem apagar nem duplicar', () => {
+      const s = history();
+      const before = JSON.parse(JSON.stringify(s.data)), n = meals(before);
+      C.start(s, 'um', { weight: 79.5, keepToday: false });
+      const d = s.data, a = d.archives[0];
+      ok(d.archives.length === 1 && a.phaseId === null && a.to === today);
+      eq(meals(d), 0); eq(total(d, meals), n);
+      eq(d.weights.length, 1); ok(d.weights[0].kg === 79.5 && d.weights[0].date === today);
+      ok(a.weights.length === 2 && a.freeMeals.length === 1 && a.steps.length === 1 && !d.freeMeals.length && !d.steps.length && !Object.keys(d.days).length);
+      eq(a.pet.best, 21);
+      const p = MC.pet.status(d);
+      ok(p.current === 0 && p.best === 0 && p.name === 'Brutus' && d.profile.since === today);
+      ok(['foods', 'week', 'goals', 'energy'].every((k) => JSON.stringify(d[k]) === JSON.stringify(before[k])) && d.profile.name === 'T');
+      ok(d.phases[0].startedAt === today && d.phases[0].end === U.addDays(today, 55) && C.active(d).id === 'um');
+    });
+    test('iniciar mantendo hoje: os registros de hoje ficam no ciclo novo', () => {
+      const s = history(), n = meals(s.data);
+      C.start(s, 'um');
+      eq(meals(s.data), s.mealsFor(today).length); eq(total(s.data, meals), n);
+      eq(s.data.archives[0].to === ago(1) ? 1 : 0, 1);
+    });
+    test('segunda fase: encerra a ativa e cada ciclo fica com os seus registros', () => {
+      const s = history();
+      C.start(s, 'um', { weight: 80, keepToday: false });
+      s.update((d) => { d.phases[0].startedAt = d.phases[0].start = ago(2); d.cycle.start = ago(2); d.weights[0].date = ago(2); d.profile.since = ago(2); d.reports.since = ago(2); });
+      s.mealsFor(ago(1)).forEach((m) => s.setConsumed(ago(1), m.id, true));
+      C.start(s, 'dois', { weight: 78 });
+      const d = s.data, um = d.phases[0], a = d.archives.find((x) => x.phaseId === 'um');
+      ok(um.closedAt === ago(1) && um.archiveId === a.id && C.active(d).id === 'dois' && d.phases.filter((f) => f.startedAt && !f.closedAt).length === 1);
+      ok(a.weights.length === 1 && a.weights[0].kg === 80 && d.weights.length === 1 && d.weights[0].kg === 78);
+      eq(um.report.food.consumedKcal > 0 ? 1 : 0, 1); eq(um.report.weight.end, 80);
+    });
+    test('datas arquivadas não aceitam registros novos; a dieta continua editável', () => {
+      const s = history();
+      C.start(s, 'um');
+      let failed = false;
+      try { s.update((d) => { d.weights.push({ id: 'x', date: ago(5), kg: 70, note: '' }); }); } catch { failed = true; }
+      ok(failed && !s.data.weights.some((w) => w.id === 'x'));
+      s.update((d) => { d.week[0][0].name = 'Café reforçado'; });
+      eq(s.data.week[0][0].name === 'Café reforçado' ? 1 : 0, 1);
+    });
+    test('histórico arquivado: relatório semanal e aderência consultáveis; o novo não mistura', () => {
+      const s = history();
+      C.start(s, 'um', { keepToday: false });
+      const a = s.data.archives[0], view = C.view(s, a), last = U.weekStart(ago(7));
+      const old = R.week(view, last, C.viewToday(a));
+      ok(old.meals > 0 && old.planned > 0 && old.adherence.score !== null);
+      const now = R.week(s, U.weekStart(today));
+      ok(now.meals === 0 && now.registered === null && now.strength === 0 && now.cardio === 0 && now.steps === 0);
+      ok(R.weeks(s.data).length === 1);
+    });
+    test('backup com várias fases e arquivos vai e volta; backup antigo continua aceito', () => {
+      const s = history(), b = fresh();
+      C.start(s, 'um', { keepToday: false });
+      C.start(s, 'dois');
+      b.restore(s.exportJSON());
+      ok(['phases', 'archives', 'cycle', 'days', 'weights', 'pet'].every((k) => JSON.stringify(b.data[k]) === JSON.stringify(s.data[k])));
+      const bad = JSON.parse(s.exportJSON()); bad.data.archives[0].weights[0].kg = 'x';
+      let failed = false; try { b.restore(JSON.stringify(bad)); } catch { failed = true; }
+      ok(failed);
+      const old = JSON.parse(history().exportJSON());
+      old.data.phases = [{ id: 'v', name: 'Antiga', type: 'cutting', start: ago(10), end: U.addDays(today, 10), startWeight: null, goalWeight: null, objective: '', notes: '', closedAt: null }];
+      b.restore(JSON.stringify(old));
+      ok(b.data.phases[0].startedAt === ago(10) && !b.data.archives);
+    });
   }
 
   root.MC_TEST_RESULTS = results;
