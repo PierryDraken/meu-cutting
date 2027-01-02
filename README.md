@@ -133,8 +133,11 @@ No Resumo, toque em **Livre** na refeição, ou em **+ Adicionar refeição livr
 - A fase ativa encerra sozinha depois do término planejado; os registros continuam ativos até você iniciar a próxima.
 - Fases em andamento criadas em versões anteriores continuam ativas. A atualização não arquiva nada.
 
+## Dashboard
+Tela inicial (a aba Resumo continua igual). Ela só lê os registros das outras abas e mostra a fase ativa; cada cartão é um atalho. A meta diária de passos é a meta semanal dividida por 7.
+
 ## Cores das abas
-`js/theme.js` calcula um azul por aba a partir da quantidade de abas em `ROUTES` (`js/app.js`). Para criar uma aba, basta incluí-la em `ROUTES`: os tons são redistribuídos sozinhos. No celular a barra tem 5 colunas; com mais de 10 abas, ajuste `.nav` no CSS.
+`js/theme.js` calcula um azul por aba a partir da quantidade de abas em `ROUTES` (`js/app.js`). Para criar uma aba, basta incluí-la em `ROUTES`: os tons são redistribuídos sozinhos. No celular a barra tem 5 colunas; com mais de 10 abas, ajuste `.nav` no CSS (hoje são 10).
 
 ## Dados demonstrativos
 Marcados com **DEMO**. Nutrientes da TACO 4ª ed. (NEPA/UNICAMP), conferidos em reproduções online (tabelatacoonline.com.br; batata-doce em solufition.com.br). Pesos de medidas caseiras são estimativas. Metas e histórico são fictícios e não são recomendação nutricional.

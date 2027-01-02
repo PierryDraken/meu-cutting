@@ -247,6 +247,8 @@
 
   MC.views.phases = {
     title: 'Fases',
+    /** Volta à lista, mostrando a fase atual. */
+    reset() { view.open = null; view.archive = null; view.report = false; view.week = null; },
     render() {
       const all = F.list(MC.store.data);
       const loose = view.archive && getArchive(view.archive);

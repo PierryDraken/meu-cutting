@@ -74,7 +74,7 @@
       const weeks = {};
       sessions().forEach((x) => (weeks[U.weekStart(x.date)] ||= []).push(x));
       const keys = Object.keys(weeks);
-      return `<section class="card"><header><h2>Musculação</h2><button class="sm primary" data-action="gym-add">+ Registrar treino</button></header>
+      return `<section class="card" id="gym-card"><header><h2>Musculação</h2><button class="sm primary" data-action="gym-add">+ Registrar treino</button></header>
         <div class="num">${inWeek} / ${U.fmt(goal)} treinos na semana de ${U.fmtDate(start)} a ${U.fmtDate(U.addDays(start, 6))}</div>${ui.progress(inWeek, goal)}
         ${keys.slice(0, shown).map((w) => `<h3 style="margin-top:14px">Semana de ${U.fmtDate(w)} a ${U.fmtDate(U.addDays(w, 6))} <span class="muted small">· ${weeks[w].length} treino(s)</span></h3>
           <ul class="list">${weeks[w].map(item).join('')}</ul>`).join('') || '<div class="empty">Nenhum treino registrado.</div>'}

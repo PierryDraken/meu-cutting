@@ -154,3 +154,22 @@ label[hidden]{display:none}
 h2.section{font-size:.85rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:4px 0 -4px}
 details.card>summary{cursor:pointer}
 details.card[open]>summary{margin-bottom:8px}
+/* Dashboard */
+.home{display:flex;flex-direction:column;gap:18px}
+.home-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.home .tile{display:flex;flex-direction:column;gap:6px;color:var(--text);text-decoration:none;min-width:0;border-top:2px solid var(--accent-line)}
+.home .tile:hover,.home .tile:focus-visible{border-color:var(--accent)}
+.home .wide{grid-column:1/-1}
+.tile-head{display:flex;align-items:center;gap:8px}
+.tile-head h2{flex:1;font-size:.95rem;margin:0;overflow-wrap:anywhere}
+.ico{width:20px;height:20px;flex:none;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.huge{font-size:1.9rem;font-weight:700;line-height:1.15;color:var(--accent)}
+.big-name{font-size:1.15rem}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.home-pet{width:96px;margin:0 auto}
+.home .steps{background-image:linear-gradient(160deg,var(--accent-soft),transparent 70%);border-color:var(--accent-line)}
+.steps-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.steps-grid>div{display:flex;flex-direction:column;gap:4px}
+@media (min-width:900px){.home-row{grid-template-columns:repeat(4,minmax(0,1fr))}.home .wide{grid-column:span 2}}
+#gym-card,#cardio-card,#steps-card{scroll-margin-top:10px}
+@media (max-width:420px){.home .tile:not(.wide) .tile-head{gap:5px}.home .tile:not(.wide) h2{font-size:.86rem}.home .tile:not(.wide) .tile-head>span{display:none}.home .tile:not(.wide) .ico{width:17px;height:17px}}

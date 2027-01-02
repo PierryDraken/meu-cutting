@@ -4,6 +4,7 @@
   const { util: U, ui } = MC;
   const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const ROUTES = {
+    dashboard: ['home', 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10'],
     resumo: ['dashboard', 'M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z'],
     dieta: ['diet', 'M7 3v7a2 2 0 004 0V3M9 12v9M17 3c-2 1-3 4-3 8h3v10'],
     trocas: ['swap', 'M4 8h14l-4-4M20 16H6l4 4'],
@@ -18,7 +19,7 @@
   let view;
 
   function render() {
-    const route = ROUTES[location.hash.slice(1)] ? location.hash.slice(1) : 'resumo';
+    const route = ROUTES[location.hash.slice(1)] ? location.hash.slice(1) : 'dashboard';
     const changed = view !== MC.views[ROUTES[route][0]];
     view = MC.views[ROUTES[route][0]];
     const y = window.scrollY;
